@@ -1,6 +1,6 @@
-import { json, requireAdmin } from '../_shared/auth.ts'
+import { json, requireAdmin, withCors } from '../_shared/auth.ts'
 
-Deno.serve(async (req) => {
+Deno.serve(withCors(async (req) => {
   try {
     if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
     const { adminClient } = await requireAdmin(req)
@@ -36,4 +36,4 @@ Deno.serve(async (req) => {
     console.error(error)
     return json({ error: 'Unexpected server error' }, 500)
   }
-})
+}))

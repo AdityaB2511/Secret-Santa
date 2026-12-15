@@ -1,6 +1,6 @@
-import { json, requireUser } from '../_shared/auth.ts'
+import { json, requireUser, withCors } from '../_shared/auth.ts'
 
-Deno.serve(async (req) => {
+Deno.serve(withCors(async (req) => {
   try {
     if (req.method !== 'GET') return json({ error: 'Method not allowed' }, 405)
     const { userId, adminClient } = await requireUser(req)
@@ -64,4 +64,4 @@ Deno.serve(async (req) => {
     console.error(error)
     return json({ error: 'Unexpected server error' }, 500)
   }
-})
+}))

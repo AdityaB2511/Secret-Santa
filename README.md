@@ -33,6 +33,7 @@ Never place the Supabase service-role key in an environment variable used by Vit
    - `SUPABASE_URL`
    - `SUPABASE_ANON_KEY`
    - `SUPABASE_SERVICE_ROLE_KEY`
+   - `ALLOWED_ORIGINS` (comma-separated exact browser origins; no trailing slash)
 6. Deploy functions:
    - `supabase functions deploy admin-participants`
    - `supabase functions deploy admin-settings`
@@ -42,6 +43,8 @@ Never place the Supabase service-role key in an environment variable used by Vit
    - `supabase functions deploy spin-wheel`
 
 Supabase provides `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` automatically in Edge Functions. The deploy-time secret `SUPABASE_ANON_KEY` is the public key and may also be supplied in the function environment.
+
+The `ALLOWED_ORIGINS` value must include the deployed frontend origin, for example `https://your-project.vercel.app`. Include `http://localhost:5173` only if you need local development against these deployed functions. Add any preview deployment origins you intend to use explicitly. The Edge Functions return CORS headers only for configured origins.
 
 ## Authentication model
 
@@ -66,6 +69,15 @@ Keep the initial password offline and regenerate it through the admin participan
 
 ## Vercel deployment
 
-1. Import the repository in Vercel.
-2. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
-3. Deploy the project. `vercel.json` rewrites browser routes to `index.html`.
+1. Push the repository to GitHub and import it in Vercel.
+2. Use the repository root as the project root. Vercel's Vite defaults should be:
+   - Build command: `npm run build`
+   - Output directory: `dist`
+   - Install command: `npm install`
+3. Add these environment variables in Vercel for the environments you will deploy:
+   - `VITE_SUPABASE_URL`
+   - `VITE_SUPABASE_ANON_KEY`
+4. Deploy. `vercel.json` rewrites browser routes to `index.html`, so paths such as `/profile` continue to work after refresh.
+5. After Vercel gives you the public deployment domain, add its exact origin to the Supabase `ALLOWED_ORIGINS` secret. The Vercel project dashboard URL is not the website origin; use the URL shown under the project's Domains section.
+6. Set the deployed URL as the Supabase Auth Site URL. Redeploy after changing Vercel environment variables.
+7. Deploy changes to Supabase separately with `supabase db push` and the `supabase functions deploy <function-name>` commands above. Vercel deploys only this frontend.

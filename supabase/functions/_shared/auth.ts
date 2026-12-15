@@ -73,3 +73,42 @@ export function json(data: unknown, status = 200) {
     headers: { 'Content-Type': 'application/json' },
   })
 }
+
+export function withCors(handler: (req: Request) => Promise<Response>) {
+  return async (req: Request) => {
+    const origin = req.headers.get('Origin')
+    const allowedOrigins = (Deno.env.get('ALLOWED_ORIGINS') ?? '')
+      .split(',')
+      .map((value) => value.trim())
+      .filter(Boolean)
+
+    if (origin && !allowedOrigins.includes(origin)) {
+      return new Response('Origin not allowed', {
+        status: 403,
+        headers: { Vary: 'Origin' },
+      })
+    }
+
+    const headers = new Headers({
+      'Access-Control-Allow-Headers':
+        'authorization, x-client-info, apikey, content-type, x-supabase-api-version',
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Max-Age': '86400',
+      Vary: 'Origin',
+    })
+    if (origin) headers.set('Access-Control-Allow-Origin', origin)
+
+    if (req.method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers })
+    }
+
+    const response = await handler(req)
+    const responseHeaders = new Headers(response.headers)
+    headers.forEach((value, key) => responseHeaders.set(key, value))
+    return new Response(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers: responseHeaders,
+    })
+  }
+}

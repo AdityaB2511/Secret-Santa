@@ -29,7 +29,9 @@ export function RecipientPage() {
   async function load() {
     setError('')
     if (!supabase) return
-    const { data: result, error: invokeError } = await supabase.functions.invoke('get-recipient')
+    const { data: result, error: invokeError } = await supabase.functions.invoke('get-recipient', {
+      method: 'GET',
+    })
     if (invokeError) setError(invokeError.message)
     else setData(result)
   }
