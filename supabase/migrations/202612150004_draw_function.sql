@@ -18,6 +18,8 @@ declare
   attempt integer := 0;
   is_derangement boolean;
   i integer;
+  j integer;
+  random_byte integer;
   temp uuid;
   settings_row public.game_settings%rowtype;
 begin
@@ -71,9 +73,14 @@ begin
     recipient_ids := participant_ids;
 
     for i in reverse participant_count..2 loop
+      loop
+        random_byte := get_byte(gen_random_bytes(1), 0);
+        exit when random_byte < 256 - (256 % i);
+      end loop;
+      j := 1 + (random_byte % i);
       temp := recipient_ids[i];
-      recipient_ids[i] := recipient_ids[1 + floor(random() * i)::integer];
-      recipient_ids[1 + floor(random() * i)::integer] := temp;
+      recipient_ids[i] := recipient_ids[j];
+      recipient_ids[j] := temp;
     end loop;
 
     is_derangement := true;

@@ -20,6 +20,12 @@ Deno.serve(withCors(async (req) => {
       }
       updates.budget = budget
     }
+    if (body.participantLoginEnabled !== undefined) {
+      if (typeof body.participantLoginEnabled !== 'boolean') {
+        return json({ error: 'Participant login setting must be true or false' }, 400)
+      }
+      updates.participant_login_enabled = body.participantLoginEnabled
+    }
 
     if (!Object.keys(updates).length) {
       return json({ error: 'No settings supplied' }, 400)

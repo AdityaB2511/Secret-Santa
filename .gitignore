@@ -11,6 +11,15 @@ node_modules
 dist
 dist-ssr
 *.local
+coverage
+.vercel
+
+# Local environment variables (keep the committed template)
+.env*
+!.env.example
+
+# Supabase CLI local project metadata
+supabase/.temp/
 
 # Editor directories and files
 .vscode/*

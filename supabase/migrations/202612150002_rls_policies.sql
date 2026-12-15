@@ -43,10 +43,12 @@ grant execute on function public.is_assigned_santa(uuid) to authenticated;
 create policy profiles_self_read on public.profiles
   for select to authenticated
   using (id = auth.uid() or public.is_admin());
+revoke update on public.profiles from authenticated;
+grant update (full_name, mobile_number) on public.profiles to authenticated;
 create policy profiles_self_update on public.profiles
   for update to authenticated
   using (id = auth.uid())
-  with check (id = auth.uid() and role = (select role from public.profiles where id = auth.uid()));
+  with check (id = auth.uid());
 
 create policy participant_details_own_read on public.participant_details
   for select to authenticated
@@ -55,6 +57,16 @@ create policy participant_details_own_read on public.participant_details
     or public.is_admin()
     or public.is_assigned_santa(user_id)
   );
+revoke update on public.participant_details from authenticated;
+grant update (
+  delivery_address,
+  city,
+  state,
+  postal_code,
+  delivery_contact_number,
+  dietary_restrictions,
+  allergies
+) on public.participant_details to authenticated;
 create policy participant_details_own_update on public.participant_details
   for update to authenticated
   using (user_id = auth.uid())

@@ -114,6 +114,34 @@ export function AdminPage() {
     }
   }
 
+  async function setRegistrationStatus(registrationStatus: 'open' | 'closed') {
+    setError('')
+    setMessage('')
+    if (!supabase) return
+    const { error: invokeError } = await supabase.functions.invoke('admin-settings', {
+      body: { registrationStatus },
+    })
+    if (invokeError) setError(invokeError.message)
+    else {
+      setMessage(`Participant registration ${registrationStatus}.`)
+      await load()
+    }
+  }
+
+  async function setParticipantLoginEnabled(participantLoginEnabled: boolean) {
+    setError('')
+    setMessage('')
+    if (!supabase) return
+    const { error: invokeError } = await supabase.functions.invoke('admin-settings', {
+      body: { participantLoginEnabled },
+    })
+    if (invokeError) setError(invokeError.message)
+    else {
+      setMessage(`Participant sign-in ${participantLoginEnabled ? 'enabled' : 'disabled'}.`)
+      await load()
+    }
+  }
+
   return (
     <section className="container py-4 py-md-5">
       {error && <div className="alert alert-danger">{error}</div>}
@@ -157,9 +185,24 @@ export function AdminPage() {
               <div className="d-flex flex-wrap gap-2 justify-content-between align-items-center">
                 <div>
                   <h2 className="h5 mb-1">Game controls</h2>
-                  <p className="text-secondary mb-0">Draw: {settings?.draw_status ?? 'not_started'} | Game: {settings?.game_status ?? 'not_started'} | Budget: {settings?.budget ?? 'Not set'}</p>
+                  <p className="text-secondary mb-0">
+                    Registration: {settings?.registration_status ?? 'open'} | Participant login: {settings?.participant_login_enabled ? 'enabled' : 'disabled'} | Draw: {settings?.draw_status ?? 'not_started'} | Game: {settings?.game_status ?? 'not_started'} | Budget: {settings?.budget ?? 'Not set'}
+                  </p>
                 </div>
                 <div className="d-flex flex-wrap gap-2">
+                  <button
+                    className={`btn ${settings?.participant_login_enabled ? 'btn-outline-danger' : 'btn-outline-success'}`}
+                    disabled={!settings}
+                    onClick={() => void setParticipantLoginEnabled(!settings?.participant_login_enabled)}
+                  >
+                    {settings?.participant_login_enabled ? 'Disable participant login' : 'Enable participant login'}
+                  </button>
+                  <button
+                    className={`btn ${settings?.registration_status === 'open' ? 'btn-outline-danger' : 'btn-outline-success'}`}
+                    onClick={() => void setRegistrationStatus(settings?.registration_status === 'open' ? 'closed' : 'open')}
+                  >
+                    {settings?.registration_status === 'open' ? 'Close sign-ups' : 'Open sign-ups'}
+                  </button>
                   <div className="input-group" style={{ maxWidth: '16rem' }}>
                     <input className="form-control" type="number" min="1" step="0.01" placeholder="Budget" value={budget} onChange={(event) => setBudget(event.target.value)} />
                     <button className="btn btn-outline-primary" onClick={saveBudget}>Save</button>

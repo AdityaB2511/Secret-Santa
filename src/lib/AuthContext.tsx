@@ -12,6 +12,7 @@ type AuthContextValue = {
   session: Session | null
   user: User | null
   role: 'admin' | 'participant' | null
+  accessAllowed: boolean
   loading: boolean
   signOut: () => Promise<void>
 }
@@ -21,6 +22,7 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined)
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [role, setRole] = useState<'admin' | 'participant' | null>(null)
+  const [accessAllowed, setAccessAllowed] = useState(false)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -39,20 +41,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!supabase || !session?.user) {
       setRole(null)
+      setAccessAllowed(false)
       setLoading(false)
       return
     }
 
     setLoading(true)
-    supabase
-      .from('profiles')
-      .select('role')
-      .eq('id', session.user.id)
-      .single()
-      .then(({ data }) => {
-        setRole(data?.role === 'admin' ? 'admin' : 'participant')
-        setLoading(false)
-      })
+    Promise.all([
+      supabase
+        .from('profiles')
+        .select('role')
+        .eq('id', session.user.id)
+        .single(),
+      supabase
+        .from('game_settings')
+        .select('participant_login_enabled')
+        .eq('id', 1)
+        .single(),
+    ]).then(([profile, settings]) => {
+      const currentRole = profile.data?.role === 'admin' ? 'admin' : 'participant'
+      setRole(profile.error ? null : currentRole)
+      setAccessAllowed(
+        !profile.error &&
+          (currentRole === 'admin' ||
+            settings.data?.participant_login_enabled === true),
+      )
+      setLoading(false)
+    })
   }, [session])
 
   async function signOut() {
@@ -61,7 +76,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ session, user: session?.user ?? null, role, loading, signOut }}
+      value={{
+        session,
+        user: session?.user ?? null,
+        role,
+        accessAllowed,
+        loading,
+        signOut,
+      }}
     >
       {children}
     </AuthContext.Provider>

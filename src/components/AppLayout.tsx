@@ -39,7 +39,12 @@ export function AppLayout() {
                   </button>
                 </>
               ) : (
-                <NavLink className="nav-link" to="/login">Sign in</NavLink>
+                <>
+                  <NavLink className="nav-link" to="/login">Sign in</NavLink>
+                  <NavLink className="btn btn-sm btn-outline-light ms-md-2" to="/signup">
+                    Sign up
+                  </NavLink>
+                </>
               )}
             </div>
           </div>

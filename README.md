@@ -35,6 +35,7 @@ Never place the Supabase service-role key in an environment variable used by Vit
    - `SUPABASE_SERVICE_ROLE_KEY`
    - `ALLOWED_ORIGINS` (comma-separated exact browser origins; no trailing slash)
 6. Deploy functions:
+   - `supabase functions deploy public-signup`
    - `supabase functions deploy admin-participants`
    - `supabase functions deploy admin-settings`
    - `supabase functions deploy start-draw`
@@ -49,6 +50,12 @@ The `ALLOWED_ORIGINS` value must include the deployed frontend origin, for examp
 ## Authentication model
 
 Participants sign in with mobile number and password. The secure account creation function converts the normalized `+91` mobile number to a private synthetic email address (`91XXXXXXXXXX@secret-santa.local`) for Supabase password authentication. Only public/anon configuration is sent to the browser.
+
+The public sign-up form creates participant accounts only. It never accepts a role, and the function checks that registration is open. The admin can close or reopen sign-ups from the admin dashboard. Sign-ups are limited to 25 attempts per IP per hour. Passwords are handled by Supabase Auth and are never written to application tables or logs. Mobile numbers are not verified by SMS, so public sign-up does not prove control of the number entered.
+
+The `public-signup` Edge Function is configured with JWT verification disabled because it is callable before a user has signed in. It still validates all fields, checks the registration setting, applies the IP rate limit, and always assigns the participant role. Keep its deployment and the database rate-limit migration together.
+
+Participant sign-in is controlled separately by `game_settings.participant_login_enabled`, which defaults to `false`. Admins can enable or disable it from the admin dashboard. When disabled, participants cannot enter protected app areas or use participant Edge Function operations; admins remain unaffected.
 
 ## Initial admin
 

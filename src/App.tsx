@@ -11,6 +11,7 @@ import { ProfilePage } from './pages/ProfilePage'
 import { QuestionnairePage } from './pages/QuestionnairePage'
 import { AdminPage } from './pages/AdminPage'
 import { RecipientPage } from './pages/RecipientPage'
+import { SignupPage } from './pages/SignupPage'
 
 function App() {
   return (
@@ -19,6 +20,7 @@ function App() {
         <Routes>
           <Route element={<AppLayout />}>
             <Route path="login" element={<LoginPage />} />
+            <Route path="signup" element={<SignupPage />} />
             <Route element={<ProtectedRoute />}>
               <Route index element={<DashboardPage />} />
               <Route path="profile" element={<ProfilePage />} />
