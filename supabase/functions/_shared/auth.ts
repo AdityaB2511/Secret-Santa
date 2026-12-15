@@ -1,0 +1,75 @@
+import { createClient } from 'npm:@supabase/supabase-js@2'
+
+export function createSupabaseClient(authHeader?: string) {
+  return createClient(
+    Deno.env.get('SUPABASE_URL')!,
+    Deno.env.get('SUPABASE_ANON_KEY')!,
+    authHeader ? { global: { headers: { Authorization: authHeader } } } : undefined,
+  )
+}
+
+export function createAdminClient() {
+  return createClient(
+    Deno.env.get('SUPABASE_URL')!,
+    Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
+  )
+}
+
+export async function requireAdmin(req: Request) {
+  const authHeader = req.headers.get('Authorization')
+  if (!authHeader) throw new Response('Missing authorization', { status: 401 })
+
+  const client = createSupabaseClient(authHeader)
+  const { data, error } = await client.auth.getUser()
+  if (error || !data.user) throw new Response('Unauthorized', { status: 401 })
+
+  const { data: profile, error: profileError } = await client
+    .from('profiles')
+    .select('role')
+    .eq('id', data.user.id)
+    .maybeSingle()
+
+  if (profileError || profile?.role !== 'admin') {
+    throw new Response('Admin access required', { status: 403 })
+  }
+
+  return { userId: data.user.id, adminClient: createAdminClient() }
+}
+
+export async function requireUser(req: Request) {
+  const authHeader = req.headers.get('Authorization')
+  if (!authHeader) throw new Response('Missing authorization', { status: 401 })
+
+  const client = createSupabaseClient(authHeader)
+  const { data, error } = await client.auth.getUser()
+  if (error || !data.user) throw new Response('Unauthorized', { status: 401 })
+
+  return {
+    userId: data.user.id,
+    userClient: client,
+    adminClient: createAdminClient(),
+  }
+}
+
+export function normalizeIndianMobile(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const digits = value.replace(/\D/g, '')
+  const local =
+    digits.length === 12 && digits.startsWith('91')
+      ? digits.slice(2)
+      : digits.startsWith('0') && digits.length === 11
+        ? digits.slice(1)
+        : digits
+  return /^[6-9][0-9]{9}$/.test(local) ? `+91${local}` : null
+}
+
+export function mobileLoginEmail(mobile: string) {
+  return `${mobile.replace('+', '')}@secret-santa.local`
+}
+
+export function json(data: unknown, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  })
+}

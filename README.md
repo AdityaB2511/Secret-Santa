@@ -1,1 +1,71 @@
-# Secret-Santa
+# Secret Santa
+
+Private, full-stack Secret Santa application built with React, Vite, Supabase, and Bootstrap.
+
+## Phase 1 status
+
+The initial project shell includes:
+
+- React and TypeScript with Vite
+- React Router routes for dashboard and login
+- Bootstrap 5.3 and Bootstrap Icons
+- Mobile-first festive theme
+- Public Supabase browser client
+- Public environment variable template
+
+## Local setup
+
+1. Install Node.js 20 or newer.
+2. Run `npm install`.
+3. Copy `.env.example` to `.env.local`.
+4. Add the public Supabase project URL and anon/publishable key.
+5. Run `npm run dev`.
+
+Never place the Supabase service-role key in an environment variable used by Vite or in frontend source.
+
+## Supabase setup
+
+1. Create a Supabase project.
+2. Install the Supabase CLI.
+3. Link the project with `supabase link --project-ref <project-ref>`.
+4. Apply migrations with `supabase db push`.
+5. Set Edge Function secrets:
+   - `SUPABASE_URL`
+   - `SUPABASE_ANON_KEY`
+   - `SUPABASE_SERVICE_ROLE_KEY`
+6. Deploy functions:
+   - `supabase functions deploy admin-participants`
+   - `supabase functions deploy admin-settings`
+   - `supabase functions deploy start-draw`
+   - `supabase functions deploy reset-game`
+   - `supabase functions deploy get-recipient`
+   - `supabase functions deploy spin-wheel`
+
+Supabase provides `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` automatically in Edge Functions. The deploy-time secret `SUPABASE_ANON_KEY` is the public key and may also be supplied in the function environment.
+
+## Authentication model
+
+Participants sign in with mobile number and password. The secure account creation function converts the normalized `+91` mobile number to a private synthetic email address (`91XXXXXXXXXX@secret-santa.local`) for Supabase password authentication. Only public/anon configuration is sent to the browser.
+
+## Initial admin
+
+No public registration is provided. Create the first auth user and profile in SQL or with a one-time service-role script:
+
+1. Create the auth user with the Supabase Dashboard or Admin API.
+2. Insert the corresponding profile with `role = 'admin'`.
+3. Insert a matching `participant_details` row.
+4. Insert any required `food_preferences` row only after the admin participant submits it.
+5. Sign in using the admin's normalized mobile number and assigned password.
+
+Keep the initial password offline and regenerate it through the admin participant management function if needed.
+
+## Available validation
+
+- `npm run build`
+- `npm run lint`
+
+## Vercel deployment
+
+1. Import the repository in Vercel.
+2. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
+3. Deploy the project. `vercel.json` rewrites browser routes to `index.html`.
