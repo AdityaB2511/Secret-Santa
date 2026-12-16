@@ -55,7 +55,7 @@ The public sign-up form creates participant accounts only. It never accepts a ro
 
 The `public-signup` Edge Function is configured with JWT verification disabled because it is callable before a user has signed in. It still validates all fields, checks the registration setting, applies the IP rate limit, and always assigns the participant role. Keep its deployment and the database rate-limit migration together.
 
-Participant sign-in is controlled separately by `game_settings.participant_login_enabled`, which defaults to `false`. Admins can enable or disable it from the admin dashboard. When disabled, participants cannot enter protected app areas or use participant Edge Function operations; admins remain unaffected.
+Participant sign-in remains available while the app is closed. Admins schedule the opening time from the dashboard; participants see a live countdown and workflow instructions until then. Access opens automatically at `game_settings.participant_access_opens_at` (stored as a timestamp with time zone), and can also be opened immediately or closed again by an admin. A `NULL` opening time means participant access is closed. Admins are not blocked, and the access schedule is enforced by route guards, database row-level security, and participant Edge Functions.
 
 After participant sign-in, participants with an incomplete profile are redirected to `/profile` until they provide their name and required delivery details (address, city, state, PIN code, and delivery contact number). Admin access is not blocked by this onboarding gate.
 

@@ -15,8 +15,10 @@ type AuthContextValue = {
   role: 'admin' | 'participant' | null
   profileName: string | null
   accessAllowed: boolean
+  participantAccessOpensAt: string | null
+  accessScheduleError: string | null
   profileComplete: boolean
-  refreshAccess: () => Promise<void>
+  refreshAccess: (options?: { background?: boolean }) => Promise<void>
   loading: boolean
   signOut: () => Promise<void>
 }
@@ -28,6 +30,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [role, setRole] = useState<'admin' | 'participant' | null>(null)
   const [profileName, setProfileName] = useState<string | null>(null)
   const [accessAllowed, setAccessAllowed] = useState(false)
+  const [participantAccessOpensAt, setParticipantAccessOpensAt] = useState<string | null>(null)
+  const [accessScheduleError, setAccessScheduleError] = useState<string | null>(null)
   const [profileComplete, setProfileComplete] = useState(false)
   const [loading, setLoading] = useState(true)
 
@@ -44,19 +48,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => data.subscription.unsubscribe()
   }, [])
 
-  const refreshAccess = useCallback(async () => {
+  const refreshAccess = useCallback(async (options?: { background?: boolean }) => {
     if (!supabase || !session?.user) {
       setRole(null)
       setProfileName(null)
       setAccessAllowed(false)
+      setParticipantAccessOpensAt(null)
+      setAccessScheduleError(null)
       setProfileComplete(false)
-      setLoading(false)
+      if (!options?.background) setLoading(false)
       return
     }
 
-    setLoading(true)
+    if (!options?.background) setLoading(true)
     try {
-      const [profile, settings, details] = await Promise.all([
+      const [profile, settings, accessStatus, details] = await Promise.all([
         supabase
           .from('profiles')
           .select('role,full_name')
@@ -64,9 +70,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           .single(),
         supabase
           .from('game_settings')
-          .select('participant_login_enabled')
+          .select('participant_access_opens_at')
           .eq('id', 1)
           .single(),
+        supabase.rpc('participant_access_is_open'),
         supabase
           .from('participant_details')
           .select('delivery_address,city,state,postal_code,delivery_contact_number')
@@ -80,14 +87,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           : profile.data?.role === 'participant'
             ? 'participant'
             : null
+      const opensAt = settings.error
+        ? null
+        : settings.data?.participant_access_opens_at ?? null
       setRole(profile.error ? null : currentRole)
       setProfileName(profile.error ? null : profile.data?.full_name?.trim() || null)
+      setParticipantAccessOpensAt(opensAt)
+      setAccessScheduleError(
+        settings.error || (currentRole === 'participant' && accessStatus.error)
+          ? 'Could not verify when participant access opens. Please try again.'
+          : null,
+      )
       setAccessAllowed(
         !profile.error &&
           currentRole !== null &&
           (currentRole === 'admin' ||
-            (!settings.error &&
-              settings.data?.participant_login_enabled === true)),
+            (!settings.error && !accessStatus.error && accessStatus.data === true)),
       )
       setProfileComplete(
         !profile.error &&
@@ -102,12 +117,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           ),
       )
     } catch {
-      setRole(null)
-      setProfileName(null)
       setAccessAllowed(false)
-      setProfileComplete(false)
+      setAccessScheduleError('Could not verify when participant access opens. Please try again.')
+      if (!options?.background) {
+        setRole(null)
+        setProfileName(null)
+        setParticipantAccessOpensAt(null)
+        setProfileComplete(false)
+      }
     } finally {
-      setLoading(false)
+      if (!options?.background) setLoading(false)
     }
   }, [session])
 
@@ -127,6 +146,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         role,
         profileName,
         accessAllowed,
+        participantAccessOpensAt,
+        accessScheduleError,
         profileComplete,
         refreshAccess,
         loading,

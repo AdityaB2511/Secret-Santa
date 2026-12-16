@@ -20,11 +20,18 @@ Deno.serve(withCors(async (req) => {
       }
       updates.budget = budget
     }
-    if (body.participantLoginEnabled !== undefined) {
-      if (typeof body.participantLoginEnabled !== 'boolean') {
-        return json({ error: 'Participant login setting must be true or false' }, 400)
+    if (body.participantAccessOpensAt !== undefined) {
+      const opensAt = body.participantAccessOpensAt
+      if (
+        opensAt !== null &&
+        (typeof opensAt !== 'string' ||
+          !/(?:[zZ]|[+-]\d{2}:\d{2})$/.test(opensAt) ||
+          !Number.isFinite(Date.parse(opensAt)))
+      ) {
+        return json({ error: 'Participant access opening time must be a valid ISO date-time or null' }, 400)
       }
-      updates.participant_login_enabled = body.participantLoginEnabled
+      updates.participant_access_opens_at =
+        opensAt === null ? null : new Date(opensAt).toISOString()
     }
 
     if (!Object.keys(updates).length) {

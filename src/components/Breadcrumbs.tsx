@@ -7,18 +7,21 @@ const pageNames: Record<string, string> = {
   '/questionnaire': 'Food personality',
   '/recipient': 'My Secret Santa',
   '/admin': 'Admin dashboard',
+  '/opening-soon': 'Opening soon',
   '/login': 'Sign in',
   '/signup': 'Create account',
 }
 
 export function Breadcrumbs() {
   const { pathname } = useLocation()
-  const { session } = useAuth()
+  const { session, accessAllowed } = useAuth()
   const currentPage = pageNames[pathname]
 
   if (!currentPage) return null
 
-  const showDashboardLink = Boolean(session && pathname !== '/')
+  const showDashboardLink = Boolean(
+    session && accessAllowed && pathname !== '/' && pathname !== '/opening-soon',
+  )
 
   return (
     <nav className="breadcrumb-shell" aria-label="Breadcrumb">

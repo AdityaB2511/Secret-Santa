@@ -57,7 +57,7 @@ Deno.serve(withCors(async (req) => {
     const adminClient = createAdminClient()
     const { data: settings, error: settingsError } = await adminClient
       .from('game_settings')
-      .select('registration_status,participant_login_enabled')
+      .select('registration_status')
       .eq('id', 1)
       .single()
 
@@ -139,10 +139,7 @@ Deno.serve(withCors(async (req) => {
     })
     if (auditError) console.error('Could not write signup audit entry', auditError)
 
-    return json({
-      success: true,
-      participantLoginEnabled: settings.participant_login_enabled,
-    })
+    return json({ success: true })
   } catch (error) {
     console.error('Unexpected public signup error', error)
     return json({ error: 'Unexpected server error' }, 500)

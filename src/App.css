@@ -195,6 +195,143 @@ textarea.form-control {
   color: #fff;
 }
 
+.opening-hero {
+  overflow: hidden;
+  color: #fff;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(230, 201, 120, 0.2), transparent 17rem),
+    linear-gradient(135deg, #173f2a, #286742);
+  border: 1px solid rgba(198, 153, 70, 0.38);
+  box-shadow: 0 16px 40px rgba(23, 63, 42, 0.12);
+}
+
+.opening-hero h1,
+.opening-hero .lead {
+  color: #fff;
+}
+
+.opening-hero .eyebrow {
+  color: #f0d98f;
+}
+
+.opening-gift {
+  position: relative;
+  width: 5rem;
+  height: 5rem;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 50%;
+  color: #f0d98f;
+  background: rgba(255, 255, 255, 0.1);
+  font-size: 2.25rem;
+  animation: gift-bounce 2.4s ease-in-out infinite;
+}
+
+.opening-snow {
+  position: absolute;
+  color: #fff;
+  font-size: 0.9rem;
+}
+
+.opening-snow-one {
+  top: 0.1rem;
+  right: -0.5rem;
+}
+
+.opening-snow-two {
+  bottom: 0.15rem;
+  left: -0.45rem;
+}
+
+.opening-countdown-card,
+.opening-workflow-card {
+  background: rgba(255, 253, 246, 0.94);
+}
+
+.opening-countdown {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+.opening-time-unit {
+  min-width: 0;
+  padding: 0.8rem 0.35rem;
+  border: 1px solid rgba(23, 63, 42, 0.1);
+  border-radius: 0.9rem;
+  background: #f3f5ec;
+}
+
+.opening-time-unit strong,
+.opening-time-unit span {
+  display: block;
+}
+
+.opening-time-unit strong {
+  color: #173f2a;
+  font-size: clamp(1.25rem, 5vw, 2rem);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.opening-time-unit span {
+  margin-top: 0.35rem;
+  color: #647168;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+}
+
+.opening-unscheduled {
+  color: #235c3b;
+  background: #f3f5ec;
+}
+
+.opening-workflow-step {
+  display: grid;
+  grid-template-columns: 2.2rem 2.75rem minmax(0, 1fr);
+  align-items: start;
+  gap: 0.85rem;
+  padding: 1rem 0;
+  border-bottom: 1px solid rgba(23, 63, 42, 0.1);
+}
+
+.opening-workflow-step:first-child {
+  padding-top: 0;
+}
+
+.opening-workflow-step:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.opening-step-number {
+  width: 2rem;
+  height: 2rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff;
+  background: #a43532;
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+
+.opening-step-icon {
+  width: 2.75rem;
+  height: 2.75rem;
+  display: grid;
+  place-items: center;
+  border-radius: 0.8rem;
+  color: #235c3b;
+  background: #edf3eb;
+  font-size: 1.2rem;
+}
+
+.opening-workflow-step p {
+  line-height: 1.5;
+}
+
 .eyebrow {
   display: block;
   margin-bottom: 0.5rem;

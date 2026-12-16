@@ -1,10 +1,21 @@
+import { useEffect } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import 'bootstrap-icons/font/bootstrap-icons.css'
 import { useAuth } from '../lib/AuthContext'
 import { Breadcrumbs } from './Breadcrumbs'
 
 export function AppLayout() {
-  const { session, role, profileName, signOut } = useAuth()
+  const { session, role, profileName, accessAllowed, refreshAccess, signOut } = useAuth()
+  const participantWaiting = role === 'participant' && !accessAllowed
+
+  useEffect(() => {
+    if (!session || role !== 'participant') return
+    const interval = window.setInterval(() => {
+      void refreshAccess({ background: true })
+    }, 30_000)
+    return () => window.clearInterval(interval)
+  }, [session, role, refreshAccess])
+
   return (
     <div className="app-shell">
       <nav className="navbar navbar-expand-md navbar-dark">
@@ -30,10 +41,14 @@ export function AppLayout() {
             <div className="navbar-nav ms-auto align-items-md-center gap-md-2 py-2 py-md-0">
               {session ? (
                 <>
-                  <NavLink className="nav-link" to="/">Dashboard</NavLink>
-                  <NavLink className="nav-link" to="/profile">Profile</NavLink>
-                  {role === 'admin' && (
-                    <NavLink className="nav-link" to="/admin">Admin</NavLink>
+                  {!participantWaiting && (
+                    <>
+                      <NavLink className="nav-link" to="/">Dashboard</NavLink>
+                      <NavLink className="nav-link" to="/profile">Profile</NavLink>
+                      {role === 'admin' && (
+                        <NavLink className="nav-link" to="/admin">Admin</NavLink>
+                      )}
+                    </>
                   )}
                   <div className="navbar-user" aria-label="Signed-in account">
                     <span className="navbar-user-avatar" aria-hidden="true">

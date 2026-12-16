@@ -11,9 +11,9 @@ export function LoginPage() {
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const navigate = useNavigate()
-  const { session, accessAllowed, signOut } = useAuth()
+  const { session } = useAuth()
 
-  if (session && accessAllowed) return <Navigate to="/" replace />
+  if (session) return <Navigate to="/" replace />
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -34,7 +34,7 @@ export function LoginPage() {
 
     try {
       const email = `${normalizedMobile.replace('+', '')}@secret-santa.local`
-      const { error: signInError } = await supabase.auth.signInWithPassword({
+      const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
         email,
         password,
       })
@@ -43,29 +43,15 @@ export function LoginPage() {
         return
       }
 
-      const [{ data: profile, error: profileError }, { data: settings, error: settingsError }] =
-        await Promise.all([
-          supabase
-            .from('profiles')
-            .select('role')
-            .eq('mobile_number', normalizedMobile)
-            .single(),
-          supabase
-            .from('game_settings')
-            .select('participant_login_enabled')
-            .eq('id', 1)
-            .single(),
-        ])
+      const { data: profile, error: profileError } = await supabase
+        .from('profiles')
+        .select('role')
+        .eq('id', signInData.user.id)
+        .single()
 
-      if (profileError || settingsError || !profile) {
+      if (profileError || !profile || !['admin', 'participant'].includes(profile.role)) {
         await supabase.auth.signOut()
         setError('Could not verify account access. Please try again later.')
-        return
-      }
-
-      if (profile.role !== 'admin' && !settings.participant_login_enabled) {
-        await supabase.auth.signOut()
-        setError('Participant sign-in is temporarily disabled.')
         return
       }
 
@@ -97,13 +83,6 @@ export function LoginPage() {
                     {error}
                   </div>
                 )}
-                {session && !accessAllowed && (
-                  <div className="alert alert-warning" role="status">
-                    Participant access is currently disabled. You can sign in as an admin
-                    or <button className="btn btn-link p-0 align-baseline" onClick={() => void signOut()}>sign out</button>.
-                  </div>
-                )}
-
                 <form onSubmit={handleSubmit}>
                   <div className="mb-3">
                     <label className="form-label" htmlFor="mobileNumber">

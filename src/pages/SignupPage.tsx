@@ -12,7 +12,6 @@ export function SignupPage() {
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [error, setError] = useState('')
-  const [message, setMessage] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [signupStep, setSignupStep] = useState<SignupStep>('idle')
   const navigate = useNavigate()
@@ -50,21 +49,12 @@ export function SignupPage() {
     setSubmitting(true)
     setSignupStep('creating')
     try {
-      const { data: signupData, error: signupError } = await supabase.functions.invoke('public-signup', {
+      const { error: signupError } = await supabase.functions.invoke('public-signup', {
         body: { fullName, mobileNumber: normalizedMobile, password },
       })
 
       if (signupError) {
         setError(signupError.message)
-        return
-      }
-
-      if (signupData?.participantLoginEnabled !== true) {
-        setMessage(
-          'Your participant account was created. Participant sign-in is currently disabled; your admin will let you know when access opens.',
-        )
-        setPassword('')
-        setConfirmPassword('')
         return
       }
 
@@ -106,8 +96,6 @@ export function SignupPage() {
                 </div>
 
                 {error && <div className="alert alert-danger" role="alert">{error}</div>}
-                {message && <div className="alert alert-success" role="status">{message}</div>}
-
                 <form onSubmit={handleSubmit}>
                   <div className="mb-3">
                     <label className="form-label" htmlFor="signupFullName">Full name</label>

@@ -53,14 +53,12 @@ export async function requireUser(req: Request) {
   if (profileError || !profile) throw new Response('User profile not found', { status: 403 })
 
   if (profile.role !== 'admin') {
-    const { data: settings, error: settingsError } = await adminClient
-      .from('game_settings')
-      .select('participant_login_enabled')
-      .eq('id', 1)
-      .single()
-    if (settingsError) throw new Response('Could not check participant access', { status: 503 })
-    if (!settings.participant_login_enabled) {
-      throw new Response('Participant access is currently disabled', { status: 403 })
+    const { data: accessOpen, error: accessError } = await adminClient.rpc(
+      'participant_access_is_open',
+    )
+    if (accessError) throw new Response('Could not check participant access', { status: 503 })
+    if (accessOpen !== true) {
+      throw new Response('Participant app access has not opened yet', { status: 403 })
     }
   }
 

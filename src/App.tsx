@@ -12,6 +12,7 @@ import { QuestionnairePage } from './pages/QuestionnairePage'
 import { AdminPage } from './pages/AdminPage'
 import { RecipientPage } from './pages/RecipientPage'
 import { SignupPage } from './pages/SignupPage'
+import { OpeningSoonPage } from './pages/OpeningSoonPage'
 
 function App() {
   return (
@@ -21,6 +22,9 @@ function App() {
           <Route element={<AppLayout />}>
             <Route path="login" element={<LoginPage />} />
             <Route path="signup" element={<SignupPage />} />
+            <Route element={<ProtectedRoute accessGateExempt />}>
+              <Route path="opening-soon" element={<OpeningSoonPage />} />
+            </Route>
             <Route element={<ProtectedRoute />}>
               <Route index element={<DashboardPage />} />
               <Route path="profile" element={<ProfilePage />} />

@@ -55,6 +55,15 @@ function hasCompletedFoodPersonality(participant: Participant) {
   )
 }
 
+function toLocalDateTime(value: string | null | undefined) {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
+    .toISOString()
+    .slice(0, 16)
+}
+
 export function AdminPage() {
   const [participants, setParticipants] = useState<Participant[]>([])
   const [settings, setSettings] = useState<any>(null)
@@ -63,6 +72,8 @@ export function AdminPage() {
   const [mobileNumber, setMobileNumber] = useState('')
   const [generatedPassword, setGeneratedPassword] = useState('')
   const [budget, setBudget] = useState('')
+  const [participantAccessOpensAt, setParticipantAccessOpensAt] = useState('')
+  const [now, setNow] = useState(() => Date.now())
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [pendingAction, setPendingAction] = useState<string | null>(null)
@@ -88,10 +99,16 @@ export function AdminPage() {
     ])
     setParticipants((participantResult.data ?? []) as Participant[])
     setSettings(settingsResult.data)
+    setParticipantAccessOpensAt(toLocalDateTime(settingsResult.data?.participant_access_opens_at))
     setAssignments(assignmentResult.data ?? [])
   }
 
   useEffect(() => { void load() }, [])
+
+  useEffect(() => {
+    const interval = window.setInterval(() => setNow(Date.now()), 30_000)
+    return () => window.clearInterval(interval)
+  }, [])
 
   useEffect(() => {
     if (settings?.budget !== null && settings?.budget !== undefined) {
@@ -210,23 +227,51 @@ export function AdminPage() {
     })
   }
 
-  async function setParticipantLoginEnabled(participantLoginEnabled: boolean) {
+  async function updateParticipantAccessSchedule(opensAt: string | null) {
     setError('')
     setMessage('')
     if (!supabase) return
     const client = supabase
-    await runAdminAction('login', async () => {
+    await runAdminAction('access', async () => {
       const { error: invokeError } = await client.functions.invoke('admin-settings', {
-        body: { participantLoginEnabled },
+        body: { participantAccessOpensAt: opensAt },
       })
       if (invokeError) {
         setError(invokeError.message)
         return
       }
-      setMessage(`Participant sign-in ${participantLoginEnabled ? 'enabled' : 'disabled'}.`)
+      setMessage(
+        opensAt === null
+          ? 'Participant app access is closed until an opening time is scheduled.'
+          : new Date(opensAt).getTime() <= Date.now()
+            ? 'Participant app access is open.'
+            : `Participant app access is scheduled for ${new Date(opensAt).toLocaleString()}.`,
+      )
       await load()
     })
   }
+
+  async function saveParticipantAccessSchedule() {
+    setError('')
+    if (!participantAccessOpensAt) {
+      setError('Choose an opening date and time, or use Close access.')
+      return
+    }
+    const opensAt = new Date(participantAccessOpensAt)
+    if (Number.isNaN(opensAt.getTime())) {
+      setError('Choose a valid opening date and time.')
+      return
+    }
+    await updateParticipantAccessSchedule(opensAt.toISOString())
+  }
+
+  const accessOpeningDate = settings?.participant_access_opens_at
+    ? new Date(settings.participant_access_opens_at)
+    : null
+  const participantAccessIsOpen =
+    accessOpeningDate !== null &&
+    !Number.isNaN(accessOpeningDate.getTime()) &&
+    accessOpeningDate.getTime() <= now
 
   const activeParticipants = participants.filter(
     (participant) => getDetails(participant)?.is_active,
@@ -316,19 +361,10 @@ export function AdminPage() {
                 <div>
                   <h2 className="h5 mb-1">Game controls</h2>
                   <p className="text-secondary mb-0">
-                    Registration: {settings?.registration_status ?? 'open'} | Participant login: {settings?.participant_login_enabled ? 'enabled' : 'disabled'} | Draw: {settings?.draw_status ?? 'not_started'} | Game: {settings?.game_status ?? 'not_started'} | Budget: {settings?.budget ?? 'Not set'}
+                    Registration: {settings?.registration_status ?? 'open'} | Participant app access: {participantAccessIsOpen ? 'open' : accessOpeningDate ? `scheduled for ${accessOpeningDate.toLocaleString()}` : 'closed'} | Draw: {settings?.draw_status ?? 'not_started'} | Game: {settings?.game_status ?? 'not_started'} | Budget: {settings?.budget ?? 'Not set'}
                   </p>
                 </div>
                 <div className="d-flex flex-wrap gap-2">
-                  <LoadingButton
-                    className={`btn ${settings?.participant_login_enabled ? 'btn-outline-danger' : 'btn-outline-success'}`}
-                    busy={pendingAction === 'login'}
-                    busyLabel="Updating access..."
-                    disabled={!settings || (Boolean(pendingAction) && pendingAction !== 'login')}
-                    onClick={() => void setParticipantLoginEnabled(!settings?.participant_login_enabled)}
-                  >
-                    {settings?.participant_login_enabled ? 'Disable participant login' : 'Enable participant login'}
-                  </LoadingButton>
                   <LoadingButton
                     className={`btn ${settings?.registration_status === 'open' ? 'btn-outline-danger' : 'btn-outline-success'}`}
                     busy={pendingAction === 'registration'}
@@ -338,6 +374,56 @@ export function AdminPage() {
                   >
                     {settings?.registration_status === 'open' ? 'Close sign-ups' : 'Open sign-ups'}
                   </LoadingButton>
+                  <div className="d-flex flex-wrap align-items-end gap-2 w-100">
+                    <div className="flex-grow-1" style={{ minWidth: '16rem' }}>
+                      <label className="form-label mb-1" htmlFor="participantAccessOpensAt">
+                        Participant app opening time
+                      </label>
+                      <input
+                        id="participantAccessOpensAt"
+                        className="form-control"
+                        type="datetime-local"
+                        value={participantAccessOpensAt}
+                        onChange={(event) => setParticipantAccessOpensAt(event.target.value)}
+                        disabled={Boolean(pendingAction)}
+                      />
+                      <div className="form-text">Uses your device’s local time.</div>
+                    </div>
+                    <LoadingButton
+                      className="btn btn-outline-primary"
+                      type="button"
+                      busy={pendingAction === 'access'}
+                      busyLabel="Scheduling..."
+                      disabled={!settings || (Boolean(pendingAction) && pendingAction !== 'access')}
+                      onClick={() => void saveParticipantAccessSchedule()}
+                    >
+                      Schedule opening
+                    </LoadingButton>
+                    <LoadingButton
+                      className="btn btn-outline-success"
+                      type="button"
+                      busy={pendingAction === 'access'}
+                      busyLabel="Opening..."
+                      disabled={!settings || (Boolean(pendingAction) && pendingAction !== 'access')}
+                      onClick={() => void updateParticipantAccessSchedule(new Date().toISOString())}
+                    >
+                      Open now
+                    </LoadingButton>
+                    <LoadingButton
+                      className="btn btn-outline-danger"
+                      type="button"
+                      busy={pendingAction === 'access'}
+                      busyLabel="Closing..."
+                      disabled={!settings || (Boolean(pendingAction) && pendingAction !== 'access')}
+                      onClick={() => {
+                        if (window.confirm('Close participant app access until a new opening time is set?')) {
+                          void updateParticipantAccessSchedule(null)
+                        }
+                      }}
+                    >
+                      Close access
+                    </LoadingButton>
+                  </div>
                   <div className="input-group" style={{ maxWidth: '16rem' }}>
                     <input className="form-control" type="number" min="1" step="0.01" placeholder="Budget" value={budget} onChange={(event) => setBudget(event.target.value)} disabled={Boolean(pendingAction)} />
                     <LoadingButton
