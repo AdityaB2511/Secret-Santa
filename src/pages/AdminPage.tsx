@@ -2,13 +2,57 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import { LoadingButton } from '../components/LoadingButton'
 
+type ParticipantDetails = {
+  is_active: boolean
+  delivery_address: string
+  city: string
+  state: string
+  postal_code: string
+  delivery_contact_number: string
+  dietary_restrictions: string
+  allergies: string
+}
+
+type FoodPreferences = {
+  submitted_at: string | null
+  everyday_love: string
+  bucket_list: string
+  childhood_flashback: string
+  guilty_pleasure: string
+  sweet_surrender: string
+  never_ever: string
+}
+
+type RelatedRow<T> = T | T[] | null
+
 type Participant = {
   id: string
   full_name: string
   mobile_number: string
   role: string
-  participant_details: Array<{ is_active: boolean; delivery_address: string; postal_code: string; dietary_restrictions: string; allergies: string }>
-  food_preferences: Array<{ submitted_at: string | null }>
+  participant_details: RelatedRow<ParticipantDetails>
+  food_preferences: RelatedRow<FoodPreferences>
+}
+
+function firstRelatedRow<T>(value: RelatedRow<T>): T | undefined {
+  return Array.isArray(value) ? value[0] : value ?? undefined
+}
+
+function getDetails(participant: Participant) {
+  return firstRelatedRow(participant.participant_details)
+}
+
+function hasCompletedFoodPersonality(participant: Participant) {
+  const answers = firstRelatedRow(participant.food_preferences)
+  return Boolean(
+    answers?.submitted_at &&
+      answers.everyday_love?.trim() &&
+      answers.bucket_list?.trim() &&
+      answers.childhood_flashback?.trim() &&
+      answers.guilty_pleasure?.trim() &&
+      answers.sweet_surrender?.trim() &&
+      answers.never_ever?.trim(),
+  )
 }
 
 export function AdminPage() {
@@ -38,7 +82,7 @@ export function AdminPage() {
   async function load() {
     if (!supabase) return
     const [participantResult, settingsResult, assignmentResult] = await Promise.all([
-      supabase.from('profiles').select('id,full_name,mobile_number,role,participant_details(is_active,delivery_address,postal_code,dietary_restrictions,allergies),food_preferences(submitted_at)').order('full_name'),
+      supabase.from('profiles').select('id,full_name,mobile_number,role,participant_details(is_active,delivery_address,city,state,postal_code,delivery_contact_number,dietary_restrictions,allergies),food_preferences(submitted_at,everyday_love,bucket_list,childhood_flashback,guilty_pleasure,sweet_surrender,never_ever)').order('full_name'),
       supabase.from('game_settings').select('*').eq('id', 1).single(),
       supabase.from('assignments').select('santa_id,recipient_id'),
     ])
@@ -117,7 +161,7 @@ export function AdminPage() {
   async function toggleActive(participant: Participant) {
     if (!supabase) return
     const client = supabase
-    const current = participant.participant_details?.[0]?.is_active ?? true
+    const current = getDetails(participant)?.is_active ?? true
     await runAdminAction(`participant:${participant.id}`, async () => {
       const { error: invokeError } = await client.functions.invoke('admin-participants', {
         body: { action: 'update', participantId: participant.id, isActive: !current },
@@ -184,6 +228,13 @@ export function AdminPage() {
     })
   }
 
+  const activeParticipants = participants.filter(
+    (participant) => getDetails(participant)?.is_active,
+  )
+  const foodPersonalityCompleteCount = activeParticipants.filter(
+    hasCompletedFoodPersonality,
+  ).length
+
   return (
     <section className="container py-4 py-md-5">
       {error && <div className="alert alert-danger">{error}</div>}
@@ -194,6 +245,7 @@ export function AdminPage() {
           <div className="card border-0 shadow-sm rounded-4">
             <div className="card-body p-4">
               <h1 className="h4 mb-3">Admin dashboard</h1>
+              <h2 className="h6 text-secondary mb-2">Participant progress</h2>
               <div className="row g-2 mb-4">
                 <div className="col-6">
                   <div className="status-card card h-100">
@@ -202,7 +254,35 @@ export function AdminPage() {
                 </div>
                 <div className="col-6">
                   <div className="status-card card h-100">
-                    <div className="card-body"><strong className="h4 d-block">{participants.filter((p) => p.participant_details?.[0]?.is_active).length}</strong><span>Active</span></div>
+                    <div className="card-body"><strong className="h4 d-block">{activeParticipants.length}</strong><span>Active</span></div>
+                  </div>
+                </div>
+                <div className="col-6">
+                  <div className="status-card card h-100">
+                    <div className="card-body">
+                      <strong className="h4 d-block">{foodPersonalityCompleteCount}/{activeParticipants.length}</strong>
+                      <span>Food answers complete</span>
+                    </div>
+                  </div>
+                </div>
+                <div className="col-6">
+                  <div className="status-card card h-100">
+                    <div className="card-body">
+                      <strong className="h4 d-block">
+                        {activeParticipants.filter((participant) => {
+                          const detail = getDetails(participant)
+                          return Boolean(
+                            participant.full_name?.trim() &&
+                              detail?.delivery_address?.trim() &&
+                              detail.city?.trim() &&
+                              detail.state?.trim() &&
+                              /^[1-9]\d{5}$/.test(detail.postal_code ?? '') &&
+                              detail.delivery_contact_number?.trim(),
+                          )
+                        }).length}/{activeParticipants.length}
+                      </strong>
+                      <span>Profiles complete</span>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -307,8 +387,8 @@ export function AdminPage() {
                       <tr key={participant.id}>
                         <td>{participant.full_name}</td>
                         <td>{participant.mobile_number}</td>
-                        <td>{participant.participant_details?.[0]?.delivery_address ? 'Complete' : 'Incomplete'}</td>
-                        <td>{participant.food_preferences?.[0]?.submitted_at ? 'Submitted' : 'Pending'}</td>
+                        <td>{getDetails(participant)?.delivery_address ? 'Complete' : 'Incomplete'}</td>
+                        <td>{hasCompletedFoodPersonality(participant) ? 'Complete' : 'In progress'}</td>
                         <td>
                           <LoadingButton
                             className="btn btn-sm btn-outline-secondary"
@@ -318,7 +398,7 @@ export function AdminPage() {
                             disabled={Boolean(pendingAction) && pendingAction !== `participant:${participant.id}`}
                             onClick={() => void toggleActive(participant)}
                           >
-                            {participant.participant_details?.[0]?.is_active ? 'Deactivate' : 'Activate'}
+                            {getDetails(participant)?.is_active ? 'Deactivate' : 'Activate'}
                           </LoadingButton>
                         </td>
                       </tr>

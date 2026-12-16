@@ -62,6 +62,18 @@ export function AppLayout() {
       <main className="app-main flex-grow-1">
         <Outlet />
       </main>
+      <footer className="app-footer">
+        <div className="container d-flex flex-column flex-sm-row justify-content-between align-items-center gap-2">
+          <span>
+            <i className="bi bi-gift me-2" aria-hidden="true" />
+            Developed and maintained by <strong>Aditya Barve</strong>
+          </span>
+          <a href="mailto:aditya.barve25@gmail.com">
+            Collaborate: aditya.barve25@gmail.com
+            <i className="bi bi-arrow-up-right ms-1" aria-hidden="true" />
+          </a>
+        </div>
+      </footer>
     </div>
   )
 }

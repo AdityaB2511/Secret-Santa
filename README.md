@@ -59,6 +59,8 @@ Participant sign-in is controlled separately by `game_settings.participant_login
 
 After participant sign-in, participants with an incomplete profile are redirected to `/profile` until they provide their name and required delivery details (address, city, state, PIN code, and delivery contact number). Admin access is not blocked by this onboarding gate.
 
+The food questionnaire contains Everyday Love, Bucket List, Childhood Flashback, Guilty Pleasure, Sweet Surrender, and Never Ever. The wheel draws only from Everyday Love, Bucket List, and Childhood Flashback. The food personality migrations remove the unused legacy My Personality column and use the six current answers.
+
 ## Initial admin
 
 No public registration is provided. Create the first auth user and profile in SQL or with a one-time service-role script:

@@ -24,7 +24,7 @@ Deno.serve(withCors(async (req) => {
         .single(),
       adminClient
         .from('food_preference_snapshots')
-        .select('everyday_love,bucket_list,personality_food,never_ever')
+        .select('everyday_love,bucket_list,childhood_flashback,guilty_pleasure,sweet_surrender,never_ever')
         .eq('user_id', recipientId)
         .single(),
       adminClient

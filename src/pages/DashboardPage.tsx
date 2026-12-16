@@ -11,10 +11,23 @@ export function DashboardPage() {
   useEffect(() => {
     if (!supabase || !user) return
     Promise.all([
-      supabase.from('food_preferences').select('submitted_at').eq('user_id', user.id).maybeSingle(),
+      supabase
+        .from('food_preferences')
+        .select('submitted_at,everyday_love,bucket_list,childhood_flashback,guilty_pleasure,sweet_surrender,never_ever')
+        .eq('user_id', user.id)
+        .maybeSingle(),
       supabase.from('game_settings').select('draw_status,game_status').eq('id', 1).single(),
     ]).then(([preferences, settings]) => {
-      setPreferencesSubmitted(Boolean(preferences.data?.submitted_at))
+      const answers = preferences.data
+      setPreferencesSubmitted(Boolean(
+        answers?.submitted_at &&
+          answers.everyday_love?.trim() &&
+          answers.bucket_list?.trim() &&
+          answers.childhood_flashback?.trim() &&
+          answers.guilty_pleasure?.trim() &&
+          answers.sweet_surrender?.trim() &&
+          answers.never_ever?.trim(),
+      ))
       setDrawComplete(settings.data?.draw_status === 'completed')
     })
   }, [user])

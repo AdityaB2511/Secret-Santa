@@ -90,6 +90,25 @@
   font-size: 0.68rem;
 }
 
+.app-footer {
+  padding: 1.15rem 0;
+  border-top: 1px solid rgba(23, 63, 42, 0.12);
+  color: #647168;
+  background: rgba(255, 253, 246, 0.86);
+  font-size: 0.88rem;
+}
+
+.app-footer a {
+  color: #235c3b;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.app-footer a:hover {
+  color: #b93231;
+  text-decoration: underline;
+}
+
 .dashboard-page,
 .auth-page {
   min-height: calc(100vh - 72px);
@@ -202,6 +221,25 @@ a.status-action:hover {
   background: #edf3eb;
   color: #173f2a;
   font-size: 1.25rem;
+}
+
+.question-number {
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-right: 0.55rem;
+  border-radius: 50%;
+  color: #235c3b;
+  background: #edf3eb;
+  font-size: 0.72rem;
+  vertical-align: middle;
+}
+
+.question-tagline {
+  color: #a43532;
+  font-size: 0.92rem;
+  font-weight: 700;
 }
 
 .status-card:hover .status-icon {

@@ -3,7 +3,7 @@ import { json, requireUser, withCors } from '../_shared/auth.ts'
 const eligibleFields = [
   ['everyday_love', 'everydayLove'],
   ['bucket_list', 'bucketList'],
-  ['personality_food', 'personalityFood'],
+  ['childhood_flashback', 'childhoodFlashback'],
 ] as const
 
 function secureRandomIndex(length: number) {
@@ -39,7 +39,7 @@ Deno.serve(withCors(async (req) => {
 
     const { data: snapshot, error: snapshotError } = await adminClient
       .from('food_preference_snapshots')
-      .select('everyday_love,bucket_list,personality_food')
+      .select('everyday_love,bucket_list,childhood_flashback')
       .eq('user_id', assignment.recipient_id)
       .single()
     if (snapshotError || !snapshot) {

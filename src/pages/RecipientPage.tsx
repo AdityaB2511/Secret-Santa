@@ -14,7 +14,14 @@ type RecipientData = {
     dietaryRestrictions: string
     allergies: string
   }
-  foodPreferences?: { everyday_love: string; bucket_list: string; personality_food: string; never_ever: string }
+  foodPreferences?: {
+    everyday_love: string
+    bucket_list: string
+    childhood_flashback: string
+    guilty_pleasure: string
+    sweet_surrender: string
+    never_ever: string
+  }
   spins?: Array<{ spin_number: number; selected_food_text: string; decision: string }>
   completion?: { required_food: string; additional_item: string | null; completed_at: string } | null
 }
@@ -153,12 +160,15 @@ export function RecipientPage() {
             <div className="col-12 col-lg-7">
               <div className="card border-0 shadow-sm rounded-4 h-100">
                 <div className="card-body p-4">
-                  <h2 className="h5">Food personality</h2>
+                  <h2 className="h5">Their food story</h2>
                   {data.foodPreferences && (
                     <dl className="mt-3 mb-0">
                       <dt>Everyday Love</dt><dd>{data.foodPreferences.everyday_love}</dd>
                       <dt>Bucket List</dt><dd>{data.foodPreferences.bucket_list}</dd>
-                      <dt>My Personality</dt><dd>{data.foodPreferences.personality_food}</dd>
+                      <dt>Childhood Flashback</dt><dd>{data.foodPreferences.childhood_flashback}</dd>
+                      <dt>Guilty Pleasure</dt><dd>{data.foodPreferences.guilty_pleasure}</dd>
+                      <dt>Sweet Surrender</dt><dd>{data.foodPreferences.sweet_surrender}</dd>
+                      <dt>Never Ever</dt><dd>{data.foodPreferences.never_ever}</dd>
                       <dt>Dietary restrictions</dt><dd>{recipient.dietaryRestrictions || 'None stated'}</dd>
                       <dt>Allergies</dt><dd>{recipient.allergies || 'None stated'}</dd>
                     </dl>
