@@ -1,6 +1,7 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import 'bootstrap-icons/font/bootstrap-icons.css'
 import { useAuth } from '../lib/AuthContext'
+import { Breadcrumbs } from './Breadcrumbs'
 
 export function AppLayout() {
   const { session, role, profileName, signOut } = useAuth()
@@ -59,6 +60,7 @@ export function AppLayout() {
           </div>
         </div>
       </nav>
+      <Breadcrumbs />
       <main className="app-main flex-grow-1">
         <Outlet />
       </main>

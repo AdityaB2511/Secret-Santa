@@ -11,12 +11,19 @@
 html,
 body,
 #root {
+  width: 100%;
   min-width: 320px;
   min-height: 100vh;
   margin: 0;
 }
 
+html {
+  overflow-x: hidden;
+}
+
 body {
+  min-height: 100dvh;
+  overflow-x: hidden;
   background:
     radial-gradient(circle at 100% 0%, rgba(198, 153, 70, 0.12), transparent 24rem),
     #f8f4e8;

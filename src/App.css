@@ -1,17 +1,25 @@
 .app-shell {
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
 }
 
 .navbar {
   background: #173f2a;
   box-shadow: 0 4px 18px rgba(23, 63, 42, 0.16);
+  padding-top: max(0.5rem, env(safe-area-inset-top));
 }
 
 .navbar-brand {
   font-weight: 750;
   letter-spacing: -0.02em;
+}
+
+.status-card .card-body {
+  overflow-wrap: anywhere;
 }
 
 .brand-mark,
@@ -26,6 +34,18 @@
   box-shadow: 0 6px 16px rgba(185, 50, 49, 0.25);
 }
 
+.btn,
+.form-control,
+.form-select,
+textarea.form-control {
+  min-height: 44px;
+}
+
+.btn {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
 .navbar .nav-link {
   color: rgba(255, 255, 255, 0.78);
   font-weight: 600;
@@ -34,6 +54,44 @@
 .navbar .nav-link.active,
 .navbar .nav-link:hover {
   color: #fff;
+}
+
+.navbar .nav-link {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.navbar-toggler {
+  min-width: 44px;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+}
+
+.breadcrumb-shell {
+  padding: 0.65rem 0;
+  border-bottom: 1px solid rgba(23, 63, 42, 0.08);
+  background: rgba(255, 253, 246, 0.75);
+}
+
+.breadcrumb {
+  flex-wrap: wrap;
+  font-size: 0.875rem;
+}
+
+.breadcrumb a {
+  color: #346247;
+  text-decoration: none;
+}
+
+.breadcrumb a:hover {
+  color: #a43532;
+  text-decoration: underline;
+}
+
+.breadcrumb-item.active {
+  color: #667269;
 }
 
 .navbar .nav-link,
@@ -91,7 +149,7 @@
 }
 
 .app-footer {
-  padding: 1.15rem 0;
+  padding: 1.15rem 0 calc(1.15rem + env(safe-area-inset-bottom));
   border-top: 1px solid rgba(23, 63, 42, 0.12);
   color: #647168;
   background: rgba(255, 253, 246, 0.86);
@@ -102,6 +160,7 @@
   color: #235c3b;
   font-weight: 700;
   text-decoration: none;
+  overflow-wrap: anywhere;
 }
 
 .app-footer a:hover {
@@ -198,6 +257,9 @@
 }
 
 .status-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: #235c3b;
   font-size: 0.85rem;
   font-weight: 700;
@@ -377,9 +439,27 @@ a.status-action:hover {
 }
 
 @media (max-width: 575.98px) {
+  .navbar .navbar-collapse {
+    padding-bottom: 0.5rem;
+  }
+
+  .navbar .navbar-nav {
+    align-items: stretch !important;
+  }
+
   .navbar-user {
     max-width: none;
+    width: fit-content;
+    min-height: 44px;
     margin: 0.25rem 0;
+  }
+
+  .navbar .nav-link {
+    padding-inline: 0.25rem;
+  }
+
+  .app-footer .container {
+    text-align: center;
   }
 
   .hero-gift {
@@ -391,5 +471,62 @@ a.status-action:hover {
 
   .auth-page {
     align-items: start;
+    padding: 1.25rem 0 2rem;
+  }
+
+  .dashboard-page > .container,
+  .container.py-4.py-md-5 {
+    padding-top: 1.25rem !important;
+  }
+
+  .hero-panel {
+    padding: 1.5rem !important;
+    border-radius: 1.15rem !important;
+  }
+
+  .hero-panel .display-6 {
+    font-size: clamp(1.75rem, 8vw, 2.5rem);
+  }
+
+  .card-body {
+    padding: 1.15rem;
+  }
+
+  .auth-card .card-body {
+    padding: 1.25rem !important;
+  }
+
+  .form-control,
+  .form-select,
+  textarea.form-control {
+    font-size: 16px;
+  }
+
+  .status-pill {
+    white-space: normal;
+    text-align: center;
+  }
+
+  .table-responsive {
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+@media (max-width: 360px) {
+  .navbar .container-fluid {
+    padding-right: 0.75rem !important;
+    padding-left: 0.75rem !important;
+  }
+
+  .navbar-brand {
+    font-size: 1rem;
+  }
+
+  .status-card .card-body {
+    padding: 0.9rem;
+  }
+
+  .status-pill {
+    font-size: 0.62rem;
   }
 }
