@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import { LoadingButton } from '../components/LoadingButton'
+import { useAuth } from '../lib/AuthContext'
 
 type ParticipantDetails = {
   is_active: boolean
@@ -65,12 +66,14 @@ function toLocalDateTime(value: string | null | undefined) {
 }
 
 export function AdminPage() {
+  const { user } = useAuth()
   const [participants, setParticipants] = useState<Participant[]>([])
   const [settings, setSettings] = useState<any>(null)
   const [assignments, setAssignments] = useState<any[]>([])
   const [fullName, setFullName] = useState('')
   const [mobileNumber, setMobileNumber] = useState('')
   const [generatedPassword, setGeneratedPassword] = useState('')
+  const [passwordRecipient, setPasswordRecipient] = useState('')
   const [budget, setBudget] = useState('')
   const [participantAccessOpensAt, setParticipantAccessOpensAt] = useState('')
   const [now, setNow] = useState(() => Date.now())
@@ -121,6 +124,7 @@ export function AdminPage() {
     setError('')
     setMessage('')
     setGeneratedPassword('')
+    setPasswordRecipient('')
     if (!supabase) return
     const client = supabase
     await runAdminAction('create', async () => {
@@ -132,6 +136,7 @@ export function AdminPage() {
         return
       }
       setGeneratedPassword(data.generatedPassword)
+      setPasswordRecipient(fullName.trim())
       setMessage('Participant created. Share the generated password once and store it securely.')
       setFullName('')
       setMobileNumber('')
@@ -188,6 +193,33 @@ export function AdminPage() {
         return
       }
       await load()
+    })
+  }
+
+  async function resetParticipantPassword(participant: Participant) {
+    if (!supabase) return
+    if (!window.confirm(`Generate a new password for ${participant.full_name}?`)) return
+
+    setError('')
+    setMessage('')
+    setGeneratedPassword('')
+    setPasswordRecipient('')
+    const client = supabase
+    await runAdminAction(`password:${participant.id}`, async () => {
+      const { data, error: invokeError } = await client.functions.invoke('admin-participants', {
+        body: { action: 'resetPassword', participantId: participant.id },
+      })
+      if (invokeError) {
+        setError(invokeError.message)
+        return
+      }
+      if (typeof data?.generatedPassword !== 'string') {
+        setError('Password reset did not return a temporary password.')
+        return
+      }
+      setGeneratedPassword(data.generatedPassword)
+      setPasswordRecipient(participant.full_name)
+      setMessage(`New password generated for ${participant.full_name}. Share it privately.`)
     })
   }
 
@@ -347,7 +379,12 @@ export function AdminPage() {
               </form>
               {generatedPassword && (
                 <div className="alert alert-warning mt-3 mb-0">
-                  <strong>One-time password:</strong><code className="d-block mt-2">{generatedPassword}</code>
+                  <strong>
+                    {passwordRecipient
+                      ? `New password for ${passwordRecipient}:`
+                      : 'One-time password:'}
+                  </strong>
+                  <code className="d-block mt-2">{generatedPassword}</code>
                 </div>
               )}
             </div>
@@ -467,7 +504,7 @@ export function AdminPage() {
               <h2 className="h5 mb-3">Participants</h2>
               <div className="table-responsive">
                 <table className="table align-middle">
-                  <thead><tr><th>Name</th><th>Mobile</th><th>Profile status</th><th>Food status</th><th>Active</th></tr></thead>
+                  <thead><tr><th>Name</th><th>Mobile</th><th>Profile status</th><th>Food status</th><th>Active</th><th>Password</th></tr></thead>
                   <tbody>
                     {participants.map((participant) => (
                       <tr key={participant.id}>
@@ -486,6 +523,22 @@ export function AdminPage() {
                           >
                             {getDetails(participant)?.is_active ? 'Deactivate' : 'Activate'}
                           </LoadingButton>
+                        </td>
+                        <td>
+                          {participant.role === 'participant' || participant.id === user?.id ? (
+                            <LoadingButton
+                              className="btn btn-sm btn-outline-primary"
+                              type="button"
+                              busy={pendingAction === `password:${participant.id}`}
+                              busyLabel="Resetting..."
+                              disabled={Boolean(pendingAction) && pendingAction !== `password:${participant.id}`}
+                              onClick={() => void resetParticipantPassword(participant)}
+                            >
+                              {participant.id === user?.id ? 'Reset my password' : 'Reset password'}
+                            </LoadingButton>
+                          ) : (
+                            <span className="text-secondary">Admin account</span>
+                          )}
                         </td>
                       </tr>
                     ))}

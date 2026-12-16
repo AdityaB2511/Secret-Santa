@@ -57,7 +57,13 @@ The `public-signup` Edge Function is configured with JWT verification disabled b
 
 Participant sign-in remains available while the app is closed. Admins schedule the opening time from the dashboard; participants see a live countdown and workflow instructions until then. Access opens automatically at `game_settings.participant_access_opens_at` (stored as a timestamp with time zone), and can also be opened immediately or closed again by an admin. A `NULL` opening time means participant access is closed. Admins are not blocked, and the access schedule is enforced by route guards, database row-level security, and participant Edge Functions.
 
+## Clearing participant data
+
+The manual SQL script at `supabase/scripts/clear_non_admin_data.sql` deletes non-admin Auth accounts and shared game history while preserving admin accounts and their profile data. Close registration in the admin dashboard and apply the scheduled-access migration before running it in the Supabase SQL Editor. It resets the draw, game, budget, and draw timestamp, reopens registration for the new game, and leaves participant app access closed until scheduled.
+
 After participant sign-in, participants with an incomplete profile are redirected to `/profile` until they provide their name and required delivery details (address, city, state, PIN code, and delivery contact number). Admin access is not blocked by this onboarding gate.
+
+Signed-in admins can reset participant passwords from the Participants table; the new generated password is shown once and must be shared privately. An admin can reset their own password while signed in. If the sole admin is locked out, reset that account through the Supabase Auth Admin API.
 
 The food questionnaire contains Everyday Love, Bucket List, Childhood Flashback, Guilty Pleasure, Sweet Surrender, and Never Ever. The wheel draws only from Everyday Love, Bucket List, and Childhood Flashback. The food personality migrations remove the unused legacy My Personality column and use the six current answers.
 

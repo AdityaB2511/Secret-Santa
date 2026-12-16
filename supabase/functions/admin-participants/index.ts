@@ -78,13 +78,25 @@ Deno.serve(withCors(async (req) => {
       const participantId = body.participantId
       if (typeof participantId !== 'string') return json({ error: 'Participant ID is required' }, 400)
 
+      const { data: target, error: targetError } = await adminClient
+        .from('profiles')
+        .select('role')
+        .eq('id', participantId)
+        .maybeSingle()
+      if (targetError || !target) {
+        return json({ error: 'Could not find the account to reset' }, 404)
+      }
+      if (target.role !== 'participant' && !(target.role === 'admin' && participantId === userId)) {
+        return json({ error: 'Admins may reset participant accounts or their own account only' }, 403)
+      }
+
       const password = crypto.randomUUID()
       const { error } = await adminClient.auth.admin.updateUserById(participantId, { password })
       if (error) return json({ error: 'Could not reset password' }, 400)
 
       await adminClient.from('audit_logs').insert({
         actor_id: userId,
-        action: 'participant_password_reset',
+        action: 'account_password_reset',
         target_id: participantId,
       })
       return json({ generatedPassword: password })
