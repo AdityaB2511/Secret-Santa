@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { LoadingButton } from '../components/LoadingButton'
 
 type RecipientData = {
   assigned: boolean
@@ -22,6 +23,7 @@ export function RecipientPage() {
   const [data, setData] = useState<RecipientData | null>(null)
   const [error, setError] = useState('')
   const [spinning, setSpinning] = useState(false)
+  const [decisionPending, setDecisionPending] = useState(false)
   const [firstResult, setFirstResult] = useState<{ selectedFoodText: string } | null>(null)
   const [additionalItem, setAdditionalItem] = useState('')
   const [additionalCost, setAdditionalCost] = useState('')
@@ -42,22 +44,34 @@ export function RecipientPage() {
     if (!supabase) return
     setSpinning(true)
     setError('')
-    const { data: result, error: invokeError } = await supabase.functions.invoke('spin-wheel', {
-      body: { action: 'spin_first' },
-    })
-    setSpinning(false)
-    if (invokeError) setError(invokeError.message)
-    else setFirstResult({ selectedFoodText: result.selectedFoodText })
+    try {
+      const { data: result, error: invokeError } = await supabase.functions.invoke('spin-wheel', {
+        body: { action: 'spin_first' },
+      })
+      if (invokeError) setError(invokeError.message)
+      else setFirstResult({ selectedFoodText: result.selectedFoodText })
+    } catch {
+      setError('The wheel could not connect. Please try again.')
+    } finally {
+      setSpinning(false)
+    }
   }
 
   async function decideFirst(decision: 'accepted' | 'rejected') {
     if (!supabase) return
     setError('')
-    const { error: invokeError } = await supabase.functions.invoke('spin-wheel', {
-      body: { action: 'decide_first', decision },
-    })
-    if (invokeError) setError(invokeError.message)
-    else await load()
+    setDecisionPending(true)
+    try {
+      const { error: invokeError } = await supabase.functions.invoke('spin-wheel', {
+        body: { action: 'decide_first', decision },
+      })
+      if (invokeError) setError(invokeError.message)
+      else await load()
+    } catch {
+      setError('Could not save your choice. Please try again.')
+    } finally {
+      setDecisionPending(false)
+    }
   }
 
   async function spinSecond() {
@@ -68,16 +82,21 @@ export function RecipientPage() {
     }
     setSpinning(true)
     setError('')
-    const { error: invokeError } = await supabase.functions.invoke('spin-wheel', {
-      body: {
-        action: 'spin_second',
-        additionalItem: additionalItem,
-        additionalItemCost: additionalCost ? Number(additionalCost) : undefined,
-      },
-    })
-    setSpinning(false)
-    if (invokeError) setError(invokeError.message)
-    else await load()
+    try {
+      const { error: invokeError } = await supabase.functions.invoke('spin-wheel', {
+        body: {
+          action: 'spin_second',
+          additionalItem: additionalItem,
+          additionalItemCost: additionalCost ? Number(additionalCost) : undefined,
+        },
+      })
+      if (invokeError) setError(invokeError.message)
+      else await load()
+    } catch {
+      setError('Could not save your final pick. Please try again.')
+    } finally {
+      setSpinning(false)
+    }
   }
 
   if (!data) {
@@ -168,17 +187,40 @@ export function RecipientPage() {
                 Rejecting the first spin requires exactly one compulsory second spin and one additional item.
               </p>
               {!firstSpin && (
-                <button className="btn btn-primary btn-lg" disabled={spinning} onClick={spinFirst}>
-                  {spinning ? 'Selecting securely...' : 'Spin the wheel'}
-                </button>
+                <LoadingButton
+                  className="btn btn-primary btn-lg"
+                  type="button"
+                  busy={spinning}
+                  busyLabel="The wheel is choosing..."
+                  onClick={spinFirst}
+                >
+                  <i className="bi bi-arrow-repeat me-2" aria-hidden="true" />
+                  Spin the wheel
+                </LoadingButton>
               )}
               {resultForDecision && (
                 <div className="mt-3">
                   <span className="text-secondary d-block">Selected food</span>
                   <strong className="display-6">{resultForDecision}</strong>
                   <div className="d-flex justify-content-center gap-2 mt-3">
-                    <button className="btn btn-success" onClick={() => decideFirst('accepted')}>Accept</button>
-                    <button className="btn btn-outline-danger" onClick={() => decideFirst('rejected')}>Reject</button>
+                    <LoadingButton
+                      className="btn btn-success"
+                      type="button"
+                      busy={decisionPending}
+                      busyLabel="Saving choice..."
+                      onClick={() => decideFirst('accepted')}
+                    >
+                      Accept
+                    </LoadingButton>
+                    <LoadingButton
+                      className="btn btn-outline-danger"
+                      type="button"
+                      busy={decisionPending}
+                      busyLabel="Saving choice..."
+                      onClick={() => decideFirst('rejected')}
+                    >
+                      Reject
+                    </LoadingButton>
                   </div>
                 </div>
               )}
@@ -188,9 +230,16 @@ export function RecipientPage() {
                   <input className="form-control mb-2" value={additionalItem} onChange={(e) => setAdditionalItem(e.target.value)} placeholder="Safe item of your choice" />
                   <label className="form-label">Additional item cost</label>
                   <input className="form-control mb-3" type="number" min="0" step="0.01" value={additionalCost} onChange={(e) => setAdditionalCost(e.target.value)} />
-                  <button className="btn btn-primary" disabled={spinning} onClick={spinSecond}>
+                  <LoadingButton
+                    className="btn btn-primary"
+                    type="button"
+                    busy={spinning}
+                    busyLabel="Wrapping up your final pick..."
+                    onClick={spinSecond}
+                  >
+                    <i className="bi bi-arrow-repeat me-2" aria-hidden="true" />
                     Spin compulsory second time
-                  </button>
+                  </LoadingButton>
                 </div>
               )}
             </div>

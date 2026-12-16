@@ -57,6 +57,8 @@ The `public-signup` Edge Function is configured with JWT verification disabled b
 
 Participant sign-in is controlled separately by `game_settings.participant_login_enabled`, which defaults to `false`. Admins can enable or disable it from the admin dashboard. When disabled, participants cannot enter protected app areas or use participant Edge Function operations; admins remain unaffected.
 
+After participant sign-in, participants with an incomplete profile are redirected to `/profile` until they provide their name and required delivery details (address, city, state, PIN code, and delivery contact number). Admin access is not blocked by this onboarding gate.
+
 ## Initial admin
 
 No public registration is provided. Create the first auth user and profile in SQL or with a one-time service-role script:

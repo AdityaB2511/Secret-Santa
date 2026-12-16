@@ -4,20 +4,16 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/AuthContext'
 
 export function DashboardPage() {
-  const { user } = useAuth()
-  const [profileComplete, setProfileComplete] = useState(false)
+  const { user, role, profileComplete } = useAuth()
   const [preferencesSubmitted, setPreferencesSubmitted] = useState(false)
   const [drawComplete, setDrawComplete] = useState(false)
 
   useEffect(() => {
     if (!supabase || !user) return
     Promise.all([
-      supabase.from('profiles').select('full_name').eq('id', user.id).single(),
-      supabase.from('participant_details').select('delivery_address,postal_code,delivery_contact_number').eq('user_id', user.id).maybeSingle(),
       supabase.from('food_preferences').select('submitted_at').eq('user_id', user.id).maybeSingle(),
       supabase.from('game_settings').select('draw_status,game_status').eq('id', 1).single(),
-    ]).then(([profile, details, preferences, settings]) => {
-      setProfileComplete(Boolean(profile.data?.full_name && details.data?.delivery_address && details.data?.postal_code && details.data?.delivery_contact_number))
+    ]).then(([preferences, settings]) => {
       setPreferencesSubmitted(Boolean(preferences.data?.submitted_at))
       setDrawComplete(settings.data?.draw_status === 'completed')
     })
@@ -45,21 +41,69 @@ export function DashboardPage() {
 
         <div className="row g-3 g-md-4">
           {[
-            ['Profile', profileComplete ? 'Completed' : 'Action needed', 'bi-person-fill', '/profile'],
-            ['Food personality', preferencesSubmitted ? 'Submitted' : 'Not submitted', 'bi-heart-fill', '/questionnaire'],
-            ['Draw', drawComplete ? 'Completed' : 'Waiting', 'bi-shuffle', '/recipient'],
-            ['My Secret Santa', drawComplete ? 'Available' : 'Locked', 'bi-stars', '/recipient'],
-          ].map(([title, status, icon, link]) => (
+            {
+              title: 'Profile',
+              status: profileComplete ? 'Completed' : 'Action needed',
+              icon: 'bi-person-fill',
+              description: 'Manage your delivery and contact details.',
+              link: '/profile',
+              available: true,
+              action: 'View profile',
+            },
+            {
+              title: 'Food personality',
+              status: preferencesSubmitted ? 'Submitted' : 'Not submitted',
+              icon: 'bi-heart-fill',
+              description: 'Share four food answers for your Secret Santa.',
+              link: '/questionnaire',
+              available: true,
+              action: preferencesSubmitted ? 'Edit answers' : 'Answer questions',
+            },
+            {
+              title: 'Draw',
+              status: drawComplete ? 'Completed' : 'Waiting',
+              icon: 'bi-shuffle',
+              description: role === 'admin'
+                ? 'Review readiness and start the group draw.'
+                : 'The admin starts the draw when everyone is ready.',
+              link: role === 'admin' ? '/admin' : undefined,
+              available: role === 'admin',
+              action: role === 'admin' ? 'Open admin controls' : 'Waiting for admin',
+            },
+            {
+              title: 'My Secret Santa',
+              status: drawComplete ? 'Available' : 'Locked',
+              icon: 'bi-stars',
+              description: drawComplete
+                ? 'See your recipient and continue to the food wheel.'
+                : 'Your private assignment appears after the draw.',
+              link: '/recipient',
+              available: drawComplete,
+              action: drawComplete ? 'Reveal recipient' : 'Locked until draw',
+            },
+          ].map(({ title, status, icon, description, link, available, action }) => (
             <div className="col-12 col-sm-6 col-lg-3" key={title}>
-              <Link className="card status-card h-100 text-decoration-none" to={link}>
+              <div className={`card status-card h-100 ${available ? '' : 'status-card-locked'}`}>
                 <div className="card-body">
                   <div className="status-icon mb-3">
                     <i className={`bi ${icon}`} />
                   </div>
-                  <h2 className="h5">{title}</h2>
-                  <p className="text-secondary mb-0">{status}</p>
+                  <div className="d-flex justify-content-between align-items-start gap-2">
+                    <h2 className="h5">{title}</h2>
+                    <span className={`status-pill ${status === 'Completed' || status === 'Submitted' || status === 'Available' ? 'is-ready' : ''}`}>
+                      {status}
+                    </span>
+                  </div>
+                  <p className="text-secondary small mb-3">{description}</p>
+                  {available && link ? (
+                    <Link className="status-action" to={link}>
+                      {action}<i className="bi bi-arrow-right ms-2" aria-hidden="true" />
+                    </Link>
+                  ) : (
+                    <span className="status-action is-muted">{action}</span>
+                  )}
                 </div>
-              </Link>
+              </div>
             </div>
           ))}
         </div>

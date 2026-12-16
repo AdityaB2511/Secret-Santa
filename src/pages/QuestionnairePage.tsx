@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/AuthContext'
+import { LoadingButton } from '../components/LoadingButton'
 
 const questions = [
   ['everydayLove', 'Everyday Love', 'One food I can eat every day.'],
@@ -15,6 +16,7 @@ export function QuestionnairePage() {
   const [locked, setLocked] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     if (!supabase || !user) return
@@ -43,21 +45,28 @@ export function QuestionnairePage() {
       return
     }
 
-    const now = new Date().toISOString()
-    const { error: saveError } = await supabase.from('food_preferences').upsert({
-      user_id: user.id,
-      everyday_love: answers.everydayLove.trim(),
-      bucket_list: answers.bucketList.trim(),
-      personality_food: answers.personalityFood.trim(),
-      never_ever: answers.neverEver.trim(),
-      submitted_at: now,
-      updated_at: now,
-    })
-    if (saveError) {
-      setError(saveError.message)
-      return
+    setSaving(true)
+    try {
+      const now = new Date().toISOString()
+      const { error: saveError } = await supabase.from('food_preferences').upsert({
+        user_id: user.id,
+        everyday_love: answers.everydayLove.trim(),
+        bucket_list: answers.bucketList.trim(),
+        personality_food: answers.personalityFood.trim(),
+        never_ever: answers.neverEver.trim(),
+        submitted_at: now,
+        updated_at: now,
+      })
+      if (saveError) {
+        setError(saveError.message)
+        return
+      }
+      setMessage('Your food personality has been saved.')
+    } catch {
+      setError('Could not save your answers. Check your connection and try again.')
+    } finally {
+      setSaving(false)
     }
-    setMessage('Your food personality has been saved.')
   }
 
   return (
@@ -87,7 +96,15 @@ export function QuestionnairePage() {
                     />
                   </div>
                 ))}
-                <button className="btn btn-primary" disabled={locked}>Save answers</button>
+                <LoadingButton
+                  className="btn btn-primary"
+                  type="submit"
+                  busy={saving}
+                  busyLabel="Saving your answers..."
+                  disabled={locked}
+                >
+                  Save answers
+                </LoadingButton>
               </form>
             </div>
           </div>

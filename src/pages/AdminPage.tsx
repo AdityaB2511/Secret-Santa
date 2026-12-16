@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
+import { LoadingButton } from '../components/LoadingButton'
 
 type Participant = {
   id: string
@@ -20,6 +21,19 @@ export function AdminPage() {
   const [budget, setBudget] = useState('')
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const [pendingAction, setPendingAction] = useState<string | null>(null)
+
+  async function runAdminAction(action: string, operation: () => Promise<void>) {
+    if (pendingAction) return
+    setPendingAction(action)
+    try {
+      await operation()
+    } catch {
+      setError('The request could not be completed. Check your connection and try again.')
+    } finally {
+      setPendingAction(null)
+    }
+  }
 
   async function load() {
     if (!supabase) return
@@ -47,18 +61,21 @@ export function AdminPage() {
     setMessage('')
     setGeneratedPassword('')
     if (!supabase) return
-    const { data, error: invokeError } = await supabase.functions.invoke('admin-participants', {
-      body: { action: 'create', fullName, mobileNumber },
+    const client = supabase
+    await runAdminAction('create', async () => {
+      const { data, error: invokeError } = await client.functions.invoke('admin-participants', {
+        body: { action: 'create', fullName, mobileNumber },
+      })
+      if (invokeError) {
+        setError(invokeError.message)
+        return
+      }
+      setGeneratedPassword(data.generatedPassword)
+      setMessage('Participant created. Share the generated password once and store it securely.')
+      setFullName('')
+      setMobileNumber('')
+      await load()
     })
-    if (invokeError) {
-      setError(invokeError.message)
-      return
-    }
-    setGeneratedPassword(data.generatedPassword)
-    setMessage('Participant created. Share the generated password once and store it securely.')
-    setFullName('')
-    setMobileNumber('')
-    await load()
   }
 
   async function draw() {
@@ -66,13 +83,16 @@ export function AdminPage() {
     setError('')
     setMessage('')
     if (!supabase) return
-    const { data, error: invokeError } = await supabase.functions.invoke('start-draw')
-    if (invokeError) {
-      setError(invokeError.message)
-      return
-    }
-    setMessage(`Draw completed for ${data.participantCount} active participants.`)
-    await load()
+    const client = supabase
+    await runAdminAction('draw', async () => {
+      const { data, error: invokeError } = await client.functions.invoke('start-draw')
+      if (invokeError) {
+        setError(invokeError.message)
+        return
+      }
+      setMessage(`Draw completed for ${data.participantCount} active participants.`)
+      await load()
+    })
   }
 
   async function resetGame() {
@@ -80,66 +100,88 @@ export function AdminPage() {
     if (window.prompt('Type RESET GAME to confirm') !== 'RESET GAME') return
     setError('')
     if (!supabase) return
-    const { error: invokeError } = await supabase.functions.invoke('reset-game', {
-      body: { confirmation: 'RESET GAME' },
-    })
-    if (invokeError) setError(invokeError.message)
-    else {
+    const client = supabase
+    await runAdminAction('reset', async () => {
+      const { error: invokeError } = await client.functions.invoke('reset-game', {
+        body: { confirmation: 'RESET GAME' },
+      })
+      if (invokeError) {
+        setError(invokeError.message)
+        return
+      }
       setMessage('The game has been reset.')
       await load()
-    }
+    })
   }
 
   async function toggleActive(participant: Participant) {
     if (!supabase) return
+    const client = supabase
     const current = participant.participant_details?.[0]?.is_active ?? true
-    const { error: invokeError } = await supabase.functions.invoke('admin-participants', {
-      body: { action: 'update', participantId: participant.id, isActive: !current },
+    await runAdminAction(`participant:${participant.id}`, async () => {
+      const { error: invokeError } = await client.functions.invoke('admin-participants', {
+        body: { action: 'update', participantId: participant.id, isActive: !current },
+      })
+      if (invokeError) {
+        setError(invokeError.message)
+        return
+      }
+      await load()
     })
-    if (invokeError) setError(invokeError.message)
-    else await load()
   }
 
   async function saveBudget() {
     setError('')
     setMessage('')
     if (!supabase) return
-    const { error: invokeError } = await supabase.functions.invoke('admin-settings', {
-      body: { budget },
-    })
-    if (invokeError) setError(invokeError.message)
-    else {
+    const client = supabase
+    await runAdminAction('budget', async () => {
+      const { error: invokeError } = await client.functions.invoke('admin-settings', {
+        body: { budget },
+      })
+      if (invokeError) {
+        setError(invokeError.message)
+        return
+      }
       setMessage('Common budget saved.')
       await load()
-    }
+    })
   }
 
   async function setRegistrationStatus(registrationStatus: 'open' | 'closed') {
     setError('')
     setMessage('')
     if (!supabase) return
-    const { error: invokeError } = await supabase.functions.invoke('admin-settings', {
-      body: { registrationStatus },
-    })
-    if (invokeError) setError(invokeError.message)
-    else {
+    const client = supabase
+    await runAdminAction('registration', async () => {
+      const { error: invokeError } = await client.functions.invoke('admin-settings', {
+        body: { registrationStatus },
+      })
+      if (invokeError) {
+        setError(invokeError.message)
+        return
+      }
       setMessage(`Participant registration ${registrationStatus}.`)
       await load()
-    }
+    })
   }
 
   async function setParticipantLoginEnabled(participantLoginEnabled: boolean) {
     setError('')
     setMessage('')
     if (!supabase) return
-    const { error: invokeError } = await supabase.functions.invoke('admin-settings', {
-      body: { participantLoginEnabled },
-    })
-    if (invokeError) setError(invokeError.message)
-    else {
+    const client = supabase
+    await runAdminAction('login', async () => {
+      const { error: invokeError } = await client.functions.invoke('admin-settings', {
+        body: { participantLoginEnabled },
+      })
+      if (invokeError) {
+        setError(invokeError.message)
+        return
+      }
       setMessage(`Participant sign-in ${participantLoginEnabled ? 'enabled' : 'disabled'}.`)
       await load()
-    }
+    })
   }
 
   return (
@@ -168,7 +210,15 @@ export function AdminPage() {
                 <h2 className="h6">Add participant</h2>
                 <input className="form-control mb-2" placeholder="Full name" value={fullName} onChange={(e) => setFullName(e.target.value)} required />
                 <input className="form-control mb-3" placeholder="Mobile number" type="tel" value={mobileNumber} onChange={(e) => setMobileNumber(e.target.value)} required />
-                <button className="btn btn-primary w-100">Create and generate password</button>
+                <LoadingButton
+                  className="btn btn-primary w-100"
+                  type="submit"
+                  busy={pendingAction === 'create'}
+                  busyLabel="Preparing their invite..."
+                  disabled={Boolean(pendingAction) && pendingAction !== 'create'}
+                >
+                  Create and generate password
+                </LoadingButton>
               </form>
               {generatedPassword && (
                 <div className="alert alert-warning mt-3 mb-0">
@@ -190,25 +240,57 @@ export function AdminPage() {
                   </p>
                 </div>
                 <div className="d-flex flex-wrap gap-2">
-                  <button
+                  <LoadingButton
                     className={`btn ${settings?.participant_login_enabled ? 'btn-outline-danger' : 'btn-outline-success'}`}
-                    disabled={!settings}
+                    busy={pendingAction === 'login'}
+                    busyLabel="Updating access..."
+                    disabled={!settings || (Boolean(pendingAction) && pendingAction !== 'login')}
                     onClick={() => void setParticipantLoginEnabled(!settings?.participant_login_enabled)}
                   >
                     {settings?.participant_login_enabled ? 'Disable participant login' : 'Enable participant login'}
-                  </button>
-                  <button
+                  </LoadingButton>
+                  <LoadingButton
                     className={`btn ${settings?.registration_status === 'open' ? 'btn-outline-danger' : 'btn-outline-success'}`}
+                    busy={pendingAction === 'registration'}
+                    busyLabel="Updating sign-ups..."
+                    disabled={Boolean(pendingAction) && pendingAction !== 'registration'}
                     onClick={() => void setRegistrationStatus(settings?.registration_status === 'open' ? 'closed' : 'open')}
                   >
                     {settings?.registration_status === 'open' ? 'Close sign-ups' : 'Open sign-ups'}
-                  </button>
+                  </LoadingButton>
                   <div className="input-group" style={{ maxWidth: '16rem' }}>
-                    <input className="form-control" type="number" min="1" step="0.01" placeholder="Budget" value={budget} onChange={(event) => setBudget(event.target.value)} />
-                    <button className="btn btn-outline-primary" onClick={saveBudget}>Save</button>
+                    <input className="form-control" type="number" min="1" step="0.01" placeholder="Budget" value={budget} onChange={(event) => setBudget(event.target.value)} disabled={Boolean(pendingAction)} />
+                    <LoadingButton
+                      className="btn btn-outline-primary"
+                      type="button"
+                      busy={pendingAction === 'budget'}
+                      busyLabel="Saving..."
+                      disabled={Boolean(pendingAction) && pendingAction !== 'budget'}
+                      onClick={saveBudget}
+                    >
+                      Save
+                    </LoadingButton>
                   </div>
-                  <button className="btn btn-success" disabled={settings?.draw_status === 'completed'} onClick={draw}>Start draw</button>
-                  <button className="btn btn-outline-danger" onClick={resetGame}>Reset game</button>
+                  <LoadingButton
+                    className="btn btn-success"
+                    type="button"
+                    busy={pendingAction === 'draw'}
+                    busyLabel="Drawing names..."
+                    disabled={settings?.draw_status === 'completed' || Boolean(pendingAction)}
+                    onClick={draw}
+                  >
+                    Start draw
+                  </LoadingButton>
+                  <LoadingButton
+                    className="btn btn-outline-danger"
+                    type="button"
+                    busy={pendingAction === 'reset'}
+                    busyLabel="Resetting game..."
+                    disabled={Boolean(pendingAction) && pendingAction !== 'reset'}
+                    onClick={resetGame}
+                  >
+                    Reset game
+                  </LoadingButton>
                 </div>
               </div>
             </div>
@@ -228,9 +310,16 @@ export function AdminPage() {
                         <td>{participant.participant_details?.[0]?.delivery_address ? 'Complete' : 'Incomplete'}</td>
                         <td>{participant.food_preferences?.[0]?.submitted_at ? 'Submitted' : 'Pending'}</td>
                         <td>
-                          <button className="btn btn-sm btn-outline-secondary" onClick={() => toggleActive(participant)}>
+                          <LoadingButton
+                            className="btn btn-sm btn-outline-secondary"
+                            type="button"
+                            busy={pendingAction === `participant:${participant.id}`}
+                            busyLabel="Saving..."
+                            disabled={Boolean(pendingAction) && pendingAction !== `participant:${participant.id}`}
+                            onClick={() => void toggleActive(participant)}
+                          >
                             {participant.participant_details?.[0]?.is_active ? 'Deactivate' : 'Activate'}
-                          </button>
+                          </LoadingButton>
                         </td>
                       </tr>
                     ))}

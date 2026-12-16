@@ -4,6 +4,8 @@ import { normalizeIndianMobile } from '../utils/mobile'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/AuthContext'
 
+type SignupStep = 'idle' | 'creating' | 'signing-in'
+
 export function SignupPage() {
   const [fullName, setFullName] = useState('')
   const [mobileNumber, setMobileNumber] = useState('')
@@ -12,6 +14,7 @@ export function SignupPage() {
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [signupStep, setSignupStep] = useState<SignupStep>('idle')
   const navigate = useNavigate()
   const { session } = useAuth()
 
@@ -20,6 +23,11 @@ export function SignupPage() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError('')
+
+    if (!/^[6-9]\d{9}$/.test(mobileNumber)) {
+      setError('Enter your 10-digit Indian mobile number without +91.')
+      return
+    }
 
     const normalizedMobile = normalizeIndianMobile(mobileNumber)
     if (!normalizedMobile) {
@@ -40,38 +48,44 @@ export function SignupPage() {
     }
 
     setSubmitting(true)
-    const { data: signupData, error: signupError } = await supabase.functions.invoke('public-signup', {
-      body: { fullName, mobileNumber: normalizedMobile, password },
-    })
+    setSignupStep('creating')
+    try {
+      const { data: signupData, error: signupError } = await supabase.functions.invoke('public-signup', {
+        body: { fullName, mobileNumber: normalizedMobile, password },
+      })
 
-    if (signupError) {
+      if (signupError) {
+        setError(signupError.message)
+        return
+      }
+
+      if (signupData?.participantLoginEnabled !== true) {
+        setMessage(
+          'Your participant account was created. Participant sign-in is currently disabled; your admin will let you know when access opens.',
+        )
+        setPassword('')
+        setConfirmPassword('')
+        return
+      }
+
+      setSignupStep('signing-in')
+      const email = `${normalizedMobile.replace('+', '')}@secret-santa.local`
+      const { error: signinError } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      })
+
+      if (signinError) {
+        setError('Your account was created, but automatic sign-in failed. Please sign in.')
+        return
+      }
+      navigate('/', { replace: true })
+    } catch {
+      setError('We could not reach Secret Santa. Check your connection and try again.')
+    } finally {
       setSubmitting(false)
-      setError(signupError.message)
-      return
+      setSignupStep('idle')
     }
-
-    if (signupData?.participantLoginEnabled !== true) {
-      setSubmitting(false)
-      setMessage(
-        'Your participant account was created. Participant sign-in is currently disabled; your admin will let you know when access opens.',
-      )
-      setPassword('')
-      setConfirmPassword('')
-      return
-    }
-
-    const email = `${normalizedMobile.replace('+', '')}@secret-santa.local`
-    const { error: signinError } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    })
-    setSubmitting(false)
-
-    if (signinError) {
-      setError('Your account was created, but automatic sign-in failed. Please sign in.')
-      return
-    }
-    navigate('/', { replace: true })
   }
 
   return (
@@ -113,13 +127,17 @@ export function SignupPage() {
                       id="signupMobileNumber"
                       className="form-control form-control-lg"
                       type="tel"
-                      inputMode="tel"
-                      autoComplete="tel"
-                      placeholder="+91 98765 43210"
+                      inputMode="numeric"
+                      autoComplete="tel-national"
+                      placeholder="9876543210"
+                      pattern="[6-9][0-9]{9}"
+                      minLength={10}
+                      maxLength={10}
                       value={mobileNumber}
-                      onChange={(event) => setMobileNumber(event.target.value)}
+                      onChange={(event) => setMobileNumber(event.target.value.replace(/\D/g, '').slice(0, 10))}
                       required
                     />
+                    <div className="form-text">Enter 10 digits only. We’ll add +91 for you.</div>
                   </div>
                   <div className="mb-3">
                     <label className="form-label" htmlFor="signupPassword">Password</label>
@@ -129,6 +147,7 @@ export function SignupPage() {
                       type="password"
                       autoComplete="new-password"
                       minLength={10}
+                      maxLength={128}
                       value={password}
                       onChange={(event) => setPassword(event.target.value)}
                       required
@@ -143,15 +162,41 @@ export function SignupPage() {
                       type="password"
                       autoComplete="new-password"
                       minLength={10}
+                      maxLength={128}
                       value={confirmPassword}
                       onChange={(event) => setConfirmPassword(event.target.value)}
                       required
                     />
                   </div>
                   <button className="btn btn-primary btn-lg w-100" disabled={submitting}>
-                    {submitting ? 'Creating account...' : 'Create account'}
+                    {submitting ? (
+                      <>
+                        <span className="spinner-border spinner-border-sm me-2" aria-hidden="true" />
+                        {signupStep === 'signing-in' ? 'Delivering your welcome...' : 'Wrapping your account...'}
+                      </>
+                    ) : 'Create account'}
                   </button>
                 </form>
+
+                {submitting && (
+                  <div className="santa-loader mt-4" role="status" aria-live="polite">
+                    <div className="santa-loader-art" aria-hidden="true">
+                      <i className="bi bi-snow2 loader-snow loader-snow-one" />
+                      <i className="bi bi-gift-fill loader-gift" />
+                      <i className="bi bi-snow loader-snow loader-snow-two" />
+                    </div>
+                    <p className="mb-2 fw-semibold">
+                      {signupStep === 'signing-in'
+                        ? 'Your sleigh is on its way...'
+                        : 'The elves are wrapping things up...'}
+                    </p>
+                    <div className="santa-progress" aria-hidden="true">
+                      <span className={signupStep === 'creating' || signupStep === 'signing-in' ? 'is-complete' : ''} />
+                      <span className={signupStep === 'signing-in' ? 'is-complete' : ''} />
+                      <span className={signupStep === 'signing-in' ? 'is-current' : ''} />
+                    </div>
+                  </div>
+                )}
 
                 <p className="text-center text-secondary mt-4 mb-0">
                   Already registered? <Link to="/login">Sign in</Link>

@@ -2,15 +2,17 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/AuthContext'
 import { normalizeIndianMobile } from '../utils/mobile'
+import { LoadingButton } from '../components/LoadingButton'
 
 export function ProfilePage() {
-  const { user } = useAuth()
+  const { user, profileComplete, refreshAccess } = useAuth()
   const [form, setForm] = useState({
     fullName: '', mobileNumber: '', deliveryAddress: '', city: '', state: '',
     postalCode: '', deliveryContactNumber: '', dietaryRestrictions: '', allergies: '',
   })
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     if (!supabase || !user) return
@@ -53,27 +55,35 @@ export function ProfilePage() {
       return
     }
 
-    const [profileResult, detailsResult] = await Promise.all([
-      supabase.from('profiles').update({
-        full_name: form.fullName.trim(),
-        mobile_number: mobileNumber,
-      }).eq('id', user.id),
-      supabase.from('participant_details').update({
-        delivery_address: form.deliveryAddress.trim(),
-        city: form.city.trim(),
-        state: form.state.trim(),
-        postal_code: form.postalCode,
-        delivery_contact_number: deliveryContactNumber,
-        dietary_restrictions: form.dietaryRestrictions.trim(),
-        allergies: form.allergies.trim(),
-      }).eq('user_id', user.id),
-    ])
+    setSaving(true)
+    try {
+      const [profileResult, detailsResult] = await Promise.all([
+        supabase.from('profiles').update({
+          full_name: form.fullName.trim(),
+          mobile_number: mobileNumber,
+        }).eq('id', user.id),
+        supabase.from('participant_details').update({
+          delivery_address: form.deliveryAddress.trim(),
+          city: form.city.trim(),
+          state: form.state.trim(),
+          postal_code: form.postalCode,
+          delivery_contact_number: deliveryContactNumber,
+          dietary_restrictions: form.dietaryRestrictions.trim(),
+          allergies: form.allergies.trim(),
+        }).eq('user_id', user.id),
+      ])
 
-    if (profileResult.error || detailsResult.error) {
-      setError(profileResult.error?.message ?? detailsResult.error?.message ?? 'Could not save profile')
-      return
+      if (profileResult.error || detailsResult.error) {
+        setError(profileResult.error?.message ?? detailsResult.error?.message ?? 'Could not save profile')
+        return
+      }
+      await refreshAccess()
+      setMessage('Profile saved successfully.')
+    } catch {
+      setError('Could not save your profile. Check your connection and try again.')
+    } finally {
+      setSaving(false)
     }
-    setMessage('Profile saved successfully.')
   }
 
   return (
@@ -83,6 +93,11 @@ export function ProfilePage() {
           <div className="card border-0 shadow-sm rounded-4">
             <div className="card-body p-4 p-md-5">
               <h1 className="h3 mb-4">My profile</h1>
+              {!profileComplete && (
+                <div className="alert alert-info" role="status">
+                  Complete the required delivery details below to unlock your participant dashboard.
+                </div>
+              )}
               {error && <div className="alert alert-danger">{error}</div>}
               {message && <div className="alert alert-success">{message}</div>}
               <form onSubmit={submit}>
@@ -124,7 +139,14 @@ export function ProfilePage() {
                     <input className="form-control" value={form.allergies} onChange={(e) => setField('allergies', e.target.value)} />
                   </div>
                 </div>
-                <button className="btn btn-primary mt-4">Save profile</button>
+                <LoadingButton
+                  className="btn btn-primary mt-4"
+                  type="submit"
+                  busy={saving}
+                  busyLabel="Saving your details..."
+                >
+                  Save profile
+                </LoadingButton>
               </form>
             </div>
           </div>

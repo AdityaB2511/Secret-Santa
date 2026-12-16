@@ -3,6 +3,7 @@ import { normalizeIndianMobile } from '../utils/mobile'
 import { supabase } from '../lib/supabase'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/AuthContext'
+import { LoadingButton } from '../components/LoadingButton'
 
 export function LoginPage() {
   const [mobileNumber, setMobileNumber] = useState('')
@@ -31,47 +32,49 @@ export function LoginPage() {
       return
     }
 
-    const email = `${normalizedMobile.replace('+', '')}@secret-santa.local`
-    const { error: signInError } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    })
-    if (signInError) {
+    try {
+      const email = `${normalizedMobile.replace('+', '')}@secret-santa.local`
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      })
+      if (signInError) {
+        setError('Sign-in failed. Check your mobile number and password.')
+        return
+      }
+
+      const [{ data: profile, error: profileError }, { data: settings, error: settingsError }] =
+        await Promise.all([
+          supabase
+            .from('profiles')
+            .select('role')
+            .eq('mobile_number', normalizedMobile)
+            .single(),
+          supabase
+            .from('game_settings')
+            .select('participant_login_enabled')
+            .eq('id', 1)
+            .single(),
+        ])
+
+      if (profileError || settingsError || !profile) {
+        await supabase.auth.signOut()
+        setError('Could not verify account access. Please try again later.')
+        return
+      }
+
+      if (profile.role !== 'admin' && !settings.participant_login_enabled) {
+        await supabase.auth.signOut()
+        setError('Participant sign-in is temporarily disabled.')
+        return
+      }
+
+      navigate('/')
+    } catch {
+      setError('Could not reach Secret Santa. Check your connection and try again.')
+    } finally {
       setSubmitting(false)
-      setError('Sign-in failed. Check your mobile number and password.')
-      return
     }
-
-    const [{ data: profile, error: profileError }, { data: settings, error: settingsError }] =
-      await Promise.all([
-        supabase
-          .from('profiles')
-          .select('role')
-          .eq('mobile_number', normalizedMobile)
-          .single(),
-        supabase
-          .from('game_settings')
-          .select('participant_login_enabled')
-          .eq('id', 1)
-          .single(),
-      ])
-
-    if (profileError || settingsError || !profile) {
-      await supabase.auth.signOut()
-      setSubmitting(false)
-      setError('Could not verify account access. Please try again later.')
-      return
-    }
-
-    if (profile.role !== 'admin' && !settings.participant_login_enabled) {
-      await supabase.auth.signOut()
-      setSubmitting(false)
-      setError('Participant sign-in is temporarily disabled.')
-      return
-    }
-
-    setSubmitting(false)
-    navigate('/')
   }
 
   return (
@@ -132,9 +135,14 @@ export function LoginPage() {
                       required
                     />
                   </div>
-                  <button className="btn btn-primary btn-lg w-100" disabled={submitting}>
-                    {submitting ? 'Signing in...' : 'Sign in'}
-                  </button>
+                  <LoadingButton
+                    className="btn btn-primary btn-lg w-100"
+                    type="submit"
+                    busy={submitting}
+                    busyLabel="Checking your invite..."
+                  >
+                    Sign in
+                  </LoadingButton>
                 </form>
                 <p className="text-center text-secondary mt-4 mb-0">
                   New here? <Link to="/signup">Create an account</Link>

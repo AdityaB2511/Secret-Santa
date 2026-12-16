@@ -3,7 +3,7 @@ import 'bootstrap-icons/font/bootstrap-icons.css'
 import { useAuth } from '../lib/AuthContext'
 
 export function AppLayout() {
-  const { session, role, signOut } = useAuth()
+  const { session, role, profileName, signOut } = useAuth()
   return (
     <div className="app-shell">
       <nav className="navbar navbar-expand-md navbar-dark">
@@ -34,6 +34,15 @@ export function AppLayout() {
                   {role === 'admin' && (
                     <NavLink className="nav-link" to="/admin">Admin</NavLink>
                   )}
+                  <div className="navbar-user" aria-label="Signed-in account">
+                    <span className="navbar-user-avatar" aria-hidden="true">
+                      {(profileName ?? 'S').charAt(0).toUpperCase()}
+                    </span>
+                    <span className="navbar-user-copy">
+                      <strong>{profileName ?? 'My account'}</strong>
+                      <small>{role === 'admin' ? 'Administrator' : 'Participant'}</small>
+                    </span>
+                  </div>
                   <button className="btn btn-outline-light btn-sm ms-md-2" onClick={() => void signOut()}>
                     Sign out
                   </button>
@@ -50,7 +59,7 @@ export function AppLayout() {
           </div>
         </div>
       </nav>
-      <main className="flex-grow-1">
+      <main className="app-main flex-grow-1">
         <Outlet />
       </main>
     </div>
