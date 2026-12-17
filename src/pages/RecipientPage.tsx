@@ -230,6 +230,12 @@ export function RecipientPage() {
                     </ul>
                   </div>
                 )}
+                {data.dessertRecommendation && (
+                  <div className="alert alert-info text-start" role="note">
+                    <strong>Dessert suggestion from your recipient:</strong>{' '}
+                    {data.dessertRecommendation}
+                  </div>
+                )}
                 {dessertItem && (
                   <div className="locked-penalty-item">
                     <i className="bi bi-cake2-fill" aria-hidden="true" />

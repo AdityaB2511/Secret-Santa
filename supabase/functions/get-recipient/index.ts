@@ -35,7 +35,7 @@ Deno.serve(withCors(async (req) => {
     const firstSpin = spins.data?.find((spin) => spin.spin_number === 1)
     const thirdSpin = spins.data?.find((spin) => spin.spin_number === 3)
     let dessertRecommendation: string | null = null
-    if (!completion.data && thirdSpin) {
+    if (completion.data || thirdSpin) {
       const { data: snapshot, error: snapshotError } = await adminClient
         .from('food_preference_snapshots')
         .select('sweet_surrender')
