@@ -40,6 +40,7 @@ type RecipientData = {
   spins: SpinEvent[]
   completion: GameCompletion | null
   guessOptions?: GuessOption[]
+  dessertRecommendation?: string | null
 }
 
 const foodLabels: Record<FoodType, string> = {
@@ -508,6 +509,12 @@ export function RecipientPage() {
                     Choice 3 is compulsory. One dessert is owed, plus a beverage or side dish.
                     {dessertOwedFromGuess && ' Your dessert penalty carries forward; it does not stack.'}
                   </p>
+                  {data.dessertRecommendation && (
+                    <div className="alert alert-info" role="note">
+                      <strong>Dessert idea from Sweet Surrender:</strong>{' '}
+                      {data.dessertRecommendation}
+                    </div>
+                  )}
                   <label className="form-label fw-semibold" htmlFor="finalDessert">
                     Dessert you will order
                   </label>

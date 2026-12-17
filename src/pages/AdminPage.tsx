@@ -36,6 +36,12 @@ type Participant = {
   food_preferences: RelatedRow<FoodPreferences>
 }
 
+type TestUserCredential = {
+  fullName: string
+  mobileNumber: string
+  password: string
+}
+
 function firstRelatedRow<T>(value: RelatedRow<T>): T | undefined {
   return Array.isArray(value) ? value[0] : value ?? undefined
 }
@@ -89,6 +95,7 @@ export function AdminPage() {
   const [mobileNumber, setMobileNumber] = useState('')
   const [generatedPassword, setGeneratedPassword] = useState('')
   const [passwordRecipient, setPasswordRecipient] = useState('')
+  const [testUserCredentials, setTestUserCredentials] = useState<TestUserCredential[]>([])
   const [budget, setBudget] = useState('')
   const [participantAccessOpensAt, setParticipantAccessOpensAt] = useState('')
   const [now, setNow] = useState(() => Date.now())
@@ -155,6 +162,43 @@ export function AdminPage() {
       setMessage('Participant created. Share the generated password once and store it securely.')
       setFullName('')
       setMobileNumber('')
+      await load()
+    })
+  }
+
+  async function createTestUsers() {
+    if (!window.confirm(
+      'Create five active test accounts with generated mobile numbers, fake delivery details, and sample food answers? They will be included in the next draw alongside all other active participants. Use only for testing.',
+    )) return
+
+    setError('')
+    setMessage('')
+    setGeneratedPassword('')
+    setPasswordRecipient('')
+    setTestUserCredentials([])
+    if (!supabase) return
+
+    const client = supabase
+    await runAdminAction('test-users', async () => {
+      const { data, error: invokeError } = await client.functions.invoke<{
+        testUsers: TestUserCredential[]
+        warning?: string | null
+      }>('admin-participants', {
+        body: { action: 'createTestUsers' },
+      })
+      if (invokeError) {
+        setError(invokeError.message)
+        return
+      }
+      if (!data || !Array.isArray(data.testUsers) || data.testUsers.length !== 5) {
+        setError('The test account request returned incomplete credentials. Check the participant list before trying again.')
+        return
+      }
+
+      setTestUserCredentials(data.testUsers)
+      setMessage(
+        `Created five complete test accounts. They are active and will join the next draw alongside all other active participants.${data.warning ? ` ${data.warning}` : ''}`,
+      )
       await load()
     })
   }
@@ -426,6 +470,40 @@ export function AdminPage() {
                       : 'One-time password:'}
                   </strong>
                   <code className="d-block mt-2">{generatedPassword}</code>
+                </div>
+              )}
+              <div className="border-top mt-4 pt-3">
+                <h2 className="h6">Prepare a test draw</h2>
+                <p className="small text-secondary">
+                  Creates five active test accounts with fake addresses and complete sample food answers. They join the next draw with every other active participant. Generated mobile numbers are for test logins only; no SMS is sent.
+                </p>
+                {settings?.draw_status === 'completed' && (
+                  <p className="small text-warning">Reset the completed game before creating test accounts.</p>
+                )}
+                <LoadingButton
+                  className="btn btn-outline-primary w-100"
+                  type="button"
+                  busy={pendingAction === 'test-users'}
+                  busyLabel="Creating five test accounts..."
+                  disabled={
+                    settings?.draw_status === 'completed' ||
+                    (Boolean(pendingAction) && pendingAction !== 'test-users')
+                  }
+                  onClick={createTestUsers}
+                >
+                  Add 5 test users
+                </LoadingButton>
+              </div>
+              {testUserCredentials.length > 0 && (
+                <div className="alert alert-warning mt-3 mb-0">
+                  <strong>Save these test login details now.</strong>
+                  <ul className="small mb-0 mt-2">
+                    {testUserCredentials.map((testUser) => (
+                      <li key={testUser.mobileNumber}>
+                        {testUser.fullName} — {testUser.mobileNumber} / <code>{testUser.password}</code>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               )}
             </div>

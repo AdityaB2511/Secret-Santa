@@ -6,6 +6,19 @@ import {
   withCors,
 } from '../_shared/auth.ts'
 
+function generateTestMobileNumber(usedNumbers: Set<string>) {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    const bytes = crypto.getRandomValues(new Uint8Array(10))
+    const digits = `${6 + (bytes[0] % 4)}${Array.from(bytes.slice(1), (byte) => byte % 10).join('')}`
+    const mobile = `+91${digits}`
+    if (!usedNumbers.has(mobile)) {
+      usedNumbers.add(mobile)
+      return mobile
+    }
+  }
+  return null
+}
+
 Deno.serve(withCors(async (req) => {
   try {
     if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
@@ -72,6 +85,134 @@ Deno.serve(withCors(async (req) => {
       })
 
       return json({ generatedPassword: password, participantId: userIdToCreate })
+    }
+
+    if (action === 'createTestUsers') {
+      const { data: settings, error: settingsError } = await adminClient
+        .from('game_settings')
+        .select('draw_status')
+        .eq('id', 1)
+        .maybeSingle()
+      if (settingsError || !settings) {
+        console.error('Could not check draw status before creating test users', settingsError)
+        return json({ error: 'Could not verify the current game status' }, 500)
+      }
+      if (settings.draw_status === 'completed') {
+        return json({ error: 'Reset the game before adding test participants' }, 409)
+      }
+
+      const { data: profiles, error: profilesError } = await adminClient
+        .from('profiles')
+        .select('mobile_number')
+      if (profilesError) {
+        console.error('Could not check existing mobile numbers for test users', profilesError)
+        return json({ error: 'Could not prepare unique test accounts' }, 500)
+      }
+
+      const usedNumbers = new Set((profiles ?? []).map((profile) => profile.mobile_number))
+      const mobileNumbers: string[] = []
+      for (let index = 0; index < 5; index += 1) {
+        const mobile = generateTestMobileNumber(usedNumbers)
+        if (!mobile) return json({ error: 'Could not generate unique test mobile numbers' }, 500)
+        mobileNumbers.push(mobile)
+      }
+
+      const batchId = crypto.randomUUID().slice(0, 8).toUpperCase()
+      const createdAuthIds: string[] = []
+      const testUsers: Array<{ fullName: string; mobileNumber: string; password: string }> = []
+
+      async function failAndRollback(message: string) {
+        const rollbackFailures: string[] = []
+        for (const id of [...createdAuthIds].reverse()) {
+          const { error } = await adminClient.auth.admin.deleteUser(id)
+          if (error) {
+            rollbackFailures.push(id)
+            console.error('Could not roll back a partially created test account', id, error)
+          }
+        }
+        return json({
+          error: rollbackFailures.length
+            ? `${message} Rollback could not remove ${rollbackFailures.length} account(s); review the test accounts before retrying.`
+            : message,
+        }, 500)
+      }
+
+      for (let index = 0; index < 5; index += 1) {
+        const mobileNumber = mobileNumbers[index]
+        const fullName = `TEST DRAW ${batchId}-${String(index + 1).padStart(2, '0')}`
+        const password = crypto.randomUUID()
+        const { data: created, error: createError } =
+          await adminClient.auth.admin.createUser({
+            email: mobileLoginEmail(mobileNumber),
+            password,
+            email_confirm: true,
+            user_metadata: { full_name: fullName, mobile_number: mobileNumber },
+          })
+
+        if (createError || !created.user) {
+          console.error('Could not create a test participant account', createError)
+          return await failAndRollback('Could not create all five test accounts.')
+        }
+
+        createdAuthIds.push(created.user.id)
+        const { error: profileError } = await adminClient.from('profiles').insert({
+          id: created.user.id,
+          full_name: fullName,
+          mobile_number: mobileNumber,
+          role: 'participant',
+        })
+        if (profileError) {
+          console.error('Could not create a test participant profile', profileError)
+          return await failAndRollback('Could not create all five test profiles.')
+        }
+
+        const { error: detailsError } = await adminClient.from('participant_details').insert({
+          user_id: created.user.id,
+          delivery_address: `TEST ONLY - NOT A REAL DELIVERY ADDRESS (${batchId}-${index + 1})`,
+          city: 'Test City',
+          state: 'Test State',
+          postal_code: '999999',
+          delivery_contact_number: mobileNumber,
+        })
+        if (detailsError) {
+          console.error('Could not create test delivery details', detailsError)
+          return await failAndRollback('Could not complete all five test profiles.')
+        }
+
+        const now = new Date().toISOString()
+        const { error: foodError } = await adminClient.from('food_preferences').insert({
+          user_id: created.user.id,
+          everyday_love: `TEST ONLY: Chocolate chip cookies ${index + 1}`,
+          bucket_list: `TEST ONLY: Fresh handmade pasta ${index + 1}`,
+          childhood_flashback: `TEST ONLY: Weekend pancakes ${index + 1}`,
+          guilty_pleasure: `TEST ONLY: Midnight instant noodles ${index + 1}`,
+          sweet_surrender: `TEST ONLY: Mango ice cream ${index + 1}`,
+          never_ever: `TEST ONLY: Black licorice ${index + 1}`,
+          submitted_at: now,
+          updated_at: now,
+        })
+        if (foodError) {
+          console.error('Could not create test food answers', foodError)
+          return await failAndRollback('Could not complete all five test questionnaires.')
+        }
+
+        testUsers.push({ fullName, mobileNumber, password })
+      }
+
+      const { error: auditError } = await adminClient.from('audit_logs').insert({
+        actor_id: userId,
+        action: 'test_participants_created',
+        metadata: { count: testUsers.length, batch_id: batchId },
+      })
+
+      if (auditError) {
+        console.error('Test accounts were created but the audit log could not be saved', auditError)
+      }
+
+      return json({
+        testUsers,
+        warning: auditError ? 'The test accounts were created, but the audit record could not be saved.' : null,
+      })
     }
 
     if (action === 'resetPassword') {

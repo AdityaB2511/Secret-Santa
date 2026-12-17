@@ -33,6 +33,22 @@ Deno.serve(withCors(async (req) => {
     }
 
     const firstSpin = spins.data?.find((spin) => spin.spin_number === 1)
+    const thirdSpin = spins.data?.find((spin) => spin.spin_number === 3)
+    let dessertRecommendation: string | null = null
+    if (!completion.data && thirdSpin) {
+      const { data: snapshot, error: snapshotError } = await adminClient
+        .from('food_preference_snapshots')
+        .select('sweet_surrender')
+        .eq('user_id', assignment.recipient_id)
+        .maybeSingle()
+
+      if (snapshotError) {
+        console.error('Could not load dessert recommendation', snapshotError)
+        return json({ error: 'Could not load the dessert recommendation' }, 400)
+      }
+      dessertRecommendation = snapshot?.sweet_surrender?.trim() || null
+    }
+
     let guessOptions: Array<{ id: string; name: string }> | undefined
     if (
       !completion.data &&
@@ -118,6 +134,7 @@ Deno.serve(withCors(async (req) => {
       spins: spins.data ?? [],
       completion: completion.data,
       guessOptions,
+      dessertRecommendation,
     })
   } catch (error) {
     if (error instanceof Response) return error
