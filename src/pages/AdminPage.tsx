@@ -6,6 +6,7 @@ import { useAuth } from '../lib/AuthContext'
 type ParticipantDetails = {
   is_active: boolean
   delivery_address: string
+  delivery_address_link: string | null
   city: string
   state: string
   postal_code: string
@@ -41,6 +42,20 @@ function firstRelatedRow<T>(value: RelatedRow<T>): T | undefined {
 
 function getDetails(participant: Participant) {
   return firstRelatedRow(participant.participant_details)
+}
+
+function hasCompleteProfile(participant: Participant) {
+  const details = getDetails(participant)
+  if (!participant.full_name?.trim() || !details) return false
+  if (details.delivery_address_link?.trim()) return true
+
+  return Boolean(
+    details.delivery_address?.trim() &&
+      details.city?.trim() &&
+      details.state?.trim() &&
+      /^[1-9]\d{5}$/.test(details.postal_code ?? '') &&
+      details.delivery_contact_number?.trim(),
+  )
 }
 
 function hasCompletedFoodPersonality(participant: Participant) {
@@ -96,7 +111,7 @@ export function AdminPage() {
   async function load() {
     if (!supabase) return
     const [participantResult, settingsResult, assignmentResult] = await Promise.all([
-      supabase.from('profiles').select('id,full_name,mobile_number,role,participant_details(is_active,delivery_address,city,state,postal_code,delivery_contact_number,dietary_restrictions,allergies),food_preferences(submitted_at,everyday_love,bucket_list,childhood_flashback,guilty_pleasure,sweet_surrender,never_ever)').order('full_name'),
+      supabase.from('profiles').select('id,full_name,mobile_number,role,participant_details(is_active,delivery_address,delivery_address_link,city,state,postal_code,delivery_contact_number,dietary_restrictions,allergies),food_preferences(submitted_at,everyday_love,bucket_list,childhood_flashback,guilty_pleasure,sweet_surrender,never_ever)').order('full_name'),
       supabase.from('game_settings').select('*').eq('id', 1).single(),
       supabase.from('assignments').select('santa_id,recipient_id'),
     ])
@@ -162,9 +177,16 @@ export function AdminPage() {
   }
 
   async function resetGame() {
-    if (!window.confirm('Reset the entire game, assignments, and spin history?')) return
+    if (settings?.registration_status !== 'closed' || participantAccessIsOpen) {
+      setError('Close sign-ups and participant app access before resetting the game.')
+      return
+    }
+    if (!window.confirm(
+      'Reset assignments and game progress, delete all food questionnaire answers, and clear the budget? Accounts and delivery profiles will remain. Sign-ups and participant access must be closed.',
+    )) return
     if (window.prompt('Type RESET GAME to confirm') !== 'RESET GAME') return
     setError('')
+    setMessage('')
     if (!supabase) return
     const client = supabase
     await runAdminAction('reset', async () => {
@@ -175,7 +197,36 @@ export function AdminPage() {
         setError(invokeError.message)
         return
       }
-      setMessage('The game has been reset.')
+      setMessage('Game progress, food answers, and budget have been cleared. Accounts and delivery profiles remain.')
+      await load()
+    })
+  }
+
+  async function deleteAllParticipants() {
+    if (settings?.registration_status !== 'closed' || participantAccessIsOpen) {
+      setError('Close sign-ups and participant app access before deleting participants.')
+      return
+    }
+    if (!window.confirm(
+      'Permanently delete every non-admin account and its profile, delivery details, and food answers? Admin accounts and admin data will remain. The game will reset and sign-ups will reopen.',
+    )) return
+    if (window.prompt('Type DELETE ALL PARTICIPANTS to confirm') !== 'DELETE ALL PARTICIPANTS') return
+
+    setError('')
+    setMessage('')
+    if (!supabase) return
+    const client = supabase
+    await runAdminAction('delete-participants', async () => {
+      const { data, error: invokeError } = await client.functions.invoke('admin-cleanup', {
+        body: { confirmation: 'DELETE ALL PARTICIPANTS' },
+      })
+      if (invokeError) {
+        setError(invokeError.message)
+        return
+      }
+      setMessage(
+        `Deleted ${data.deletedAccountCount} non-admin account(s). Admin accounts were preserved; sign-ups are open and participant app access is closed.`,
+      )
       await load()
     })
   }
@@ -346,17 +397,7 @@ export function AdminPage() {
                   <div className="status-card card h-100">
                     <div className="card-body">
                       <strong className="h4 d-block">
-                        {activeParticipants.filter((participant) => {
-                          const detail = getDetails(participant)
-                          return Boolean(
-                            participant.full_name?.trim() &&
-                              detail?.delivery_address?.trim() &&
-                              detail.city?.trim() &&
-                              detail.state?.trim() &&
-                              /^[1-9]\d{5}$/.test(detail.postal_code ?? '') &&
-                              detail.delivery_contact_number?.trim(),
-                          )
-                        }).length}/{activeParticipants.length}
+                        {activeParticipants.filter(hasCompleteProfile).length}/{activeParticipants.length}
                       </strong>
                       <span>Profiles complete</span>
                     </div>
@@ -489,13 +530,48 @@ export function AdminPage() {
                     type="button"
                     busy={pendingAction === 'reset'}
                     busyLabel="Resetting game..."
-                    disabled={Boolean(pendingAction) && pendingAction !== 'reset'}
+                    disabled={
+                      settings?.registration_status !== 'closed' ||
+                      participantAccessIsOpen ||
+                      (Boolean(pendingAction) && pendingAction !== 'reset')
+                    }
                     onClick={resetGame}
                   >
-                    Reset game
+                    Reset game + food answers
                   </LoadingButton>
                 </div>
+                <p className="form-text mb-0 mt-2">
+                  Close sign-ups and participant app access before resetting. This keeps accounts and delivery profiles but deletes food answers, assignments, reveals, and budget.
+                </p>
               </div>
+            </div>
+          </div>
+
+          <div className="card border-danger shadow-sm rounded-4 mb-4">
+            <div className="card-body p-4 d-flex flex-wrap gap-3 justify-content-between align-items-center">
+              <div>
+                <h2 className="h5 text-danger mb-1">Delete all participants</h2>
+                <p className="text-secondary mb-0">
+                  Permanently removes non-admin accounts and their data. Admin accounts remain. Registration reopens after cleanup; participant app access stays closed.
+                  {settings?.registration_status !== 'closed' || participantAccessIsOpen
+                    ? ' Close sign-ups and participant app access first.'
+                    : ''}
+                </p>
+              </div>
+              <LoadingButton
+                className="btn btn-danger"
+                type="button"
+                busy={pendingAction === 'delete-participants'}
+                busyLabel="Deleting participant accounts..."
+                disabled={
+                  settings?.registration_status !== 'closed' ||
+                  participantAccessIsOpen ||
+                  Boolean(pendingAction)
+                }
+                onClick={deleteAllParticipants}
+              >
+                Delete all non-admin accounts
+              </LoadingButton>
             </div>
           </div>
 
@@ -510,7 +586,9 @@ export function AdminPage() {
                       <tr key={participant.id}>
                         <td>{participant.full_name}</td>
                         <td>{participant.mobile_number}</td>
-                        <td>{getDetails(participant)?.delivery_address ? 'Complete' : 'Incomplete'}</td>
+                        <td>
+                          {hasCompleteProfile(participant) ? 'Complete' : 'Incomplete'}
+                        </td>
                         <td>{hasCompletedFoodPersonality(participant) ? 'Complete' : 'In progress'}</td>
                         <td>
                           <LoadingButton

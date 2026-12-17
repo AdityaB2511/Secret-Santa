@@ -122,6 +122,7 @@ Deno.serve(withCors(async (req) => {
 
       const detailFields = [
         'deliveryAddress',
+        'deliveryAddressLink',
         'city',
         'state',
         'postalCode',

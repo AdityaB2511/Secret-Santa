@@ -76,7 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         supabase.rpc('participant_access_is_open'),
         supabase
           .from('participant_details')
-          .select('delivery_address,city,state,postal_code,delivery_contact_number')
+          .select('delivery_address,delivery_address_link,city,state,postal_code,delivery_contact_number')
           .eq('user_id', session.user.id)
           .maybeSingle(),
       ])
@@ -109,11 +109,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           !details.error &&
           Boolean(
             profile.data?.full_name?.trim() &&
-              details.data?.delivery_address?.trim() &&
-              details.data?.city?.trim() &&
-              details.data?.state?.trim() &&
-              /^[1-9]\d{5}$/.test(details.data?.postal_code ?? '') &&
-              details.data?.delivery_contact_number?.trim(),
+              (details.data?.delivery_address_link?.trim() ||
+                (details.data?.delivery_address?.trim() &&
+                  details.data?.city?.trim() &&
+                  details.data?.state?.trim() &&
+                  /^[1-9]\d{5}$/.test(details.data?.postal_code ?? '') &&
+                  details.data?.delivery_contact_number?.trim())),
           ),
       )
     } catch {

@@ -144,9 +144,9 @@ begin
     sweet_surrender = excluded.sweet_surrender,
     snapped_at = now();
 
-  delete from public.assignments;
-  delete from public.spin_events;
-  delete from public.game_completions;
+  delete from public.assignments where id is not null;
+  delete from public.spin_events where id is not null;
+  delete from public.game_completions where santa_id is not null;
 
   for i in 1..participant_count loop
     insert into public.assignments(santa_id, recipient_id)

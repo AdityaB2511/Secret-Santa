@@ -44,8 +44,8 @@ begin
 end;
 $$;
 
-delete from public.audit_logs;
-delete from public.public_signup_rate_limits;
+delete from public.audit_logs where id is not null;
+delete from public.public_signup_rate_limits where subject_hash is not null;
 
 delete from auth.users as auth_user
 where not exists (
@@ -55,10 +55,10 @@ where not exists (
     and profile.role = 'admin'
 );
 
-delete from public.food_preference_snapshots;
-delete from public.assignments;
-delete from public.spin_events;
-delete from public.game_completions;
+delete from public.food_preference_snapshots where user_id is not null;
+delete from public.assignments where id is not null;
+delete from public.spin_events where id is not null;
+delete from public.game_completions where santa_id is not null;
 
 update public.game_settings
 set

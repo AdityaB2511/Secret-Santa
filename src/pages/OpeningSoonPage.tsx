@@ -4,23 +4,28 @@ import { useAuth } from '../lib/AuthContext'
 const workflow = [
   {
     icon: 'bi-person-check-fill',
-    title: 'Get your profile ready',
-    description: 'Add your delivery address and contact details so your gift can find its way to you.',
-  },
-  {
-    icon: 'bi-heart-fill',
-    title: 'Share your food personality',
-    description: 'Answer six playful prompts to give your Secret Santa some delicious inspiration.',
+    title: 'Get your profile and food wishes ready',
+    description: 'Add your delivery details and answer six playful food prompts for your Secret Santa.',
   },
   {
     icon: 'bi-shuffle',
-    title: 'Wait for the draw',
-    description: 'Once everyone is ready, the admin will start the draw and reveal your recipient.',
+    title: 'Wait for the secret draw',
+    description: 'Once everyone is ready, the admin assigns recipients. Your recipient stays hidden during the food-choice game.',
+  },
+  {
+    icon: 'bi-card-text',
+    title: 'Reveal your first food choice',
+    description: 'Like it? Accept it to see who you are buying for. Reject it and guess one name. Guess right and you skip dessert; guess wrong and you owe one.',
+  },
+  {
+    icon: 'bi-cake2-fill',
+    title: 'Choose another food option',
+    description: 'After rejecting the first choice and guessing, you will see a second choice. Accept it to finish; if your guess was wrong, add your dessert. Reject it and you must take a third choice, plus one dessert and a drink or side. A dessert you already owe counts—you do not owe two.',
   },
   {
     icon: 'bi-gift-fill',
-    title: 'Make the magic happen',
-    description: 'Visit your Secret Santa page, follow the food wheel, and get ready to surprise someone.',
+    title: 'Lock your choice and see your recipient',
+    description: 'Once you accept a choice, your plan is locked and you can see your recipient and delivery details. Your choices stay saved when you come back.',
   },
 ]
 
@@ -160,7 +165,7 @@ export function OpeningSoonPage() {
           <div className="card opening-workflow-card border-0 shadow-sm rounded-4 h-100">
             <div className="card-body p-4 p-md-5">
               <span className="eyebrow">Your festive game plan</span>
-              <h2 className="h4 mb-4">Four steps to the big reveal</h2>
+              <h2 className="h4 mb-4">Five steps to the big reveal</h2>
               <ol className="opening-workflow list-unstyled mb-0">
                 {workflow.map((step, index) => (
                   <li className="opening-workflow-step" key={step.title}>

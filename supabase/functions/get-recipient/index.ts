@@ -14,50 +14,110 @@ Deno.serve(withCors(async (req) => {
     if (assignmentError) return json({ error: 'Could not load assignment' }, 400)
     if (!assignment) return json({ assigned: false })
 
-    const recipientId = assignment.recipient_id
-    const [profile, details, snapshot, spins, completion] = await Promise.all([
-      adminClient.from('profiles').select('full_name').eq('id', recipientId).single(),
-      adminClient
-        .from('participant_details')
-        .select('delivery_address,city,state,postal_code,delivery_contact_number,dietary_restrictions,allergies')
-        .eq('user_id', recipientId)
-        .single(),
-      adminClient
-        .from('food_preference_snapshots')
-        .select('everyday_love,bucket_list,childhood_flashback,guilty_pleasure,sweet_surrender,never_ever')
-        .eq('user_id', recipientId)
-        .single(),
+    const [spins, completion] = await Promise.all([
       adminClient
         .from('spin_events')
-        .select('spin_number,selected_food_type,selected_food_text,decision,created_at')
+        .select('spin_number,selected_food_type,selected_food_text,decision,guess_correct,created_at')
         .eq('santa_id', userId)
         .order('spin_number'),
       adminClient
         .from('game_completions')
-        .select('required_food,required_food_type,additional_item,additional_item_cost,completed_at')
+        .select('required_food,required_food_type,additional_item,dessert_item,side_or_beverage,guess_correct,completed_at')
         .eq('santa_id', userId)
         .maybeSingle(),
     ])
 
-    if (profile.error || details.error || snapshot.error) {
-      return json({ error: 'Recipient information is incomplete' }, 400)
+    if (spins.error || completion.error) {
+      console.error('Could not load recipient game state', spins.error ?? completion.error)
+      return json({ error: 'Could not load your Secret Santa game state' }, 400)
     }
 
-    return json({
-      assigned: true,
-      recipient: {
+    const firstSpin = spins.data?.find((spin) => spin.spin_number === 1)
+    let guessOptions: Array<{ id: string; name: string }> | undefined
+    if (
+      !completion.data &&
+      firstSpin?.decision === 'rejected' &&
+      firstSpin.guess_correct === null
+    ) {
+      const { data: recipientRows, error: recipientRowsError } = await adminClient
+        .from('assignments')
+        .select('recipient_id')
+
+      if (recipientRowsError) {
+        return json({ error: 'Could not load the guessing choices' }, 400)
+      }
+
+      const candidateIds = [...new Set((recipientRows ?? []).map((row) => row.recipient_id))]
+        .filter((id) => id !== userId)
+      const { data: candidates, error: candidatesError } = candidateIds.length
+        ? await adminClient
+          .from('profiles')
+          .select('id,full_name')
+          .in('id', candidateIds)
+          .order('full_name')
+        : { data: [], error: null }
+
+      if (candidatesError) {
+        return json({ error: 'Could not load the guessing choices' }, 400)
+      }
+      guessOptions = (candidates ?? []).map((candidate) => ({
+        id: candidate.id,
+        name: candidate.full_name,
+      }))
+    }
+
+    let recipient:
+      | {
+          name: string
+          deliveryAddress: string
+          deliveryAddressLink: string | null
+          city: string
+          state: string
+          postalCode: string
+          deliveryContactNumber: string
+          dietaryRestrictions: string
+          allergies: string
+        }
+      | undefined
+
+    if (completion.data) {
+      const [profile, details] = await Promise.all([
+        adminClient
+          .from('profiles')
+          .select('full_name')
+          .eq('id', assignment.recipient_id)
+          .single(),
+        adminClient
+          .from('participant_details')
+          .select('delivery_address,delivery_address_link,city,state,postal_code,delivery_contact_number,dietary_restrictions,allergies')
+          .eq('user_id', assignment.recipient_id)
+          .single(),
+      ])
+
+      if (profile.error || details.error) {
+        console.error('Could not load revealed recipient details', profile.error ?? details.error)
+        return json({ error: 'Recipient delivery information is incomplete' }, 400)
+      }
+
+      recipient = {
         name: profile.data.full_name,
         deliveryAddress: details.data.delivery_address,
+        deliveryAddressLink: details.data.delivery_address_link,
         city: details.data.city,
         state: details.data.state,
         postalCode: details.data.postal_code,
         deliveryContactNumber: details.data.delivery_contact_number,
         dietaryRestrictions: details.data.dietary_restrictions,
         allergies: details.data.allergies,
-      },
-      foodPreferences: snapshot.data,
+      }
+    }
+
+    return json({
+      assigned: true,
+      recipient,
       spins: spins.data ?? [],
       completion: completion.data,
+      guessOptions,
     })
   } catch (error) {
     if (error instanceof Response) return error

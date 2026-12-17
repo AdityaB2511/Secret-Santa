@@ -13,10 +13,10 @@ begin
     raise exception 'Reset confirmation is required';
   end if;
 
-  delete from public.game_completions;
-  delete from public.spin_events;
-  delete from public.assignments;
-  delete from public.food_preference_snapshots;
+  delete from public.game_completions where santa_id is not null;
+  delete from public.spin_events where id is not null;
+  delete from public.assignments where id is not null;
+  delete from public.food_preference_snapshots where user_id is not null;
 
   update public.game_settings
   set

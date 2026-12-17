@@ -88,7 +88,7 @@ export function DashboardPage() {
               status: drawComplete ? 'Available' : 'Locked',
               icon: 'bi-stars',
               description: drawComplete
-                ? 'See your recipient and continue to the food wheel.'
+                ? 'Reveal a food wish, make your choice, and unlock your recipient.'
                 : 'Your private assignment appears after the draw.',
               link: '/recipient',
               available: drawComplete,

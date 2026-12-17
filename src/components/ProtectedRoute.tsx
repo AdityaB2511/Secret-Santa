@@ -34,11 +34,14 @@ export function ProtectedRoute({
   }
   if (accessGateExempt) {
     if (role !== 'participant' || accessAllowed) return <Navigate to="/" replace />
+    if (!profileComplete) return <Navigate to="/profile" replace />
     return <Outlet />
   }
   if (adminOnly && role !== 'admin') return <Navigate to="/" replace />
   if (role === 'participant' && !accessAllowed) {
-    return <Navigate to="/opening-soon" replace />
+    if (profileComplete) return <Navigate to="/opening-soon" replace />
+    if (location.pathname !== '/profile') return <Navigate to="/profile" replace />
+    return <Outlet />
   }
   if (
     role === 'participant' &&
