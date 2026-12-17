@@ -15,7 +15,7 @@ Deno.serve(withCors(async (req) => {
 
     const { data: settings, error: settingsError } = await adminClient
       .from('game_settings')
-      .select('registration_status')
+      .select('registration_status,draw_is_in_progress')
       .eq('id', 1)
       .maybeSingle()
     if (settingsError || !settings) {
@@ -24,6 +24,9 @@ Deno.serve(withCors(async (req) => {
     }
     if (settings.registration_status !== 'closed') {
       return json({ error: 'Close registration before deleting participants' }, 409)
+    }
+    if (settings.draw_is_in_progress) {
+      return json({ error: 'Wait for the draw to finish before deleting participants' }, 409)
     }
 
     const { data: accessOpen, error: accessError } =
@@ -97,6 +100,8 @@ Deno.serve(withCors(async (req) => {
         game_status: 'not_started',
         budget: null,
         draw_completed_at: null,
+        draw_scheduled_at: null,
+        draw_is_in_progress: false,
         participant_access_opens_at: null,
       })
       .eq('id', 1)

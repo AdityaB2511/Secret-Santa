@@ -98,6 +98,7 @@ export function AdminPage() {
   const [testUserCredentials, setTestUserCredentials] = useState<TestUserCredential[]>([])
   const [budget, setBudget] = useState('')
   const [participantAccessOpensAt, setParticipantAccessOpensAt] = useState('')
+  const [drawScheduledAt, setDrawScheduledAt] = useState('')
   const [now, setNow] = useState(() => Date.now())
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -125,13 +126,14 @@ export function AdminPage() {
     setParticipants((participantResult.data ?? []) as Participant[])
     setSettings(settingsResult.data)
     setParticipantAccessOpensAt(toLocalDateTime(settingsResult.data?.participant_access_opens_at))
+    setDrawScheduledAt(toLocalDateTime(settingsResult.data?.draw_scheduled_at))
     setAssignments(assignmentResult.data ?? [])
   }
 
   useEffect(() => { void load() }, [])
 
   useEffect(() => {
-    const interval = window.setInterval(() => setNow(Date.now()), 30_000)
+    const interval = window.setInterval(() => setNow(Date.now()), 1000)
     return () => window.clearInterval(interval)
   }, [])
 
@@ -392,6 +394,47 @@ export function AdminPage() {
     await updateParticipantAccessSchedule(opensAt.toISOString())
   }
 
+  async function updateDrawSchedule(scheduledAt: string | null) {
+    setError('')
+    setMessage('')
+    if (!supabase) return
+    const client = supabase
+    await runAdminAction('draw-schedule', async () => {
+      const { error: invokeError } = await client.functions.invoke('admin-settings', {
+        body: { drawScheduledAt: scheduledAt },
+      })
+      if (invokeError) {
+        setError(invokeError.message)
+        return
+      }
+      setMessage(
+        scheduledAt === null
+          ? 'Draw countdown cleared.'
+          : `Draw countdown set for ${new Date(scheduledAt).toLocaleString()}. The draw will still need to be started manually.`,
+      )
+      await load()
+    })
+  }
+
+  async function saveDrawSchedule() {
+    setError('')
+    if (!drawScheduledAt) {
+      setError('Choose a draw date and time, or clear the countdown.')
+      return
+    }
+    const scheduledAt = new Date(drawScheduledAt)
+    if (Number.isNaN(scheduledAt.getTime())) {
+      setError('Choose a valid draw date and time.')
+      return
+    }
+    await updateDrawSchedule(scheduledAt.toISOString())
+  }
+
+  async function clearDrawSchedule() {
+    if (!window.confirm('Clear the scheduled draw countdown? The admin can still start the draw manually.')) return
+    await updateDrawSchedule(null)
+  }
+
   const accessOpeningDate = settings?.participant_access_opens_at
     ? new Date(settings.participant_access_opens_at)
     : null
@@ -399,6 +442,12 @@ export function AdminPage() {
     accessOpeningDate !== null &&
     !Number.isNaN(accessOpeningDate.getTime()) &&
     accessOpeningDate.getTime() <= now
+  const drawOpeningDate = settings?.draw_scheduled_at
+    ? new Date(settings.draw_scheduled_at)
+    : null
+  const drawIsScheduled = drawOpeningDate !== null && !Number.isNaN(drawOpeningDate.getTime())
+  const drawCanStart =
+    !drawIsScheduled || (drawOpeningDate !== null && drawOpeningDate.getTime() <= now)
 
   const activeParticipants = participants.filter(
     (participant) => getDetails(participant)?.is_active,
@@ -487,6 +536,7 @@ export function AdminPage() {
                   busyLabel="Creating five test accounts..."
                   disabled={
                     settings?.draw_status === 'completed' ||
+                    settings?.draw_is_in_progress ||
                     (Boolean(pendingAction) && pendingAction !== 'test-users')
                   }
                   onClick={createTestUsers}
@@ -517,7 +567,7 @@ export function AdminPage() {
                 <div>
                   <h2 className="h5 mb-1">Game controls</h2>
                   <p className="text-secondary mb-0">
-                    Registration: {settings?.registration_status ?? 'open'} | Participant app access: {participantAccessIsOpen ? 'open' : accessOpeningDate ? `scheduled for ${accessOpeningDate.toLocaleString()}` : 'closed'} | Draw: {settings?.draw_status ?? 'not_started'} | Game: {settings?.game_status ?? 'not_started'} | Budget: {settings?.budget ?? 'Not set'}
+                    Registration: {settings?.registration_status ?? 'open'} | Participant app access: {participantAccessIsOpen ? 'open' : accessOpeningDate ? `scheduled for ${accessOpeningDate.toLocaleString()}` : 'closed'} | Draw: {settings?.draw_is_in_progress ? 'in progress' : settings?.draw_status ?? 'not_started'} | Game: {settings?.game_status ?? 'not_started'} | Budget: {settings?.budget ?? 'Not set'}
                   </p>
                 </div>
                 <div className="d-flex flex-wrap gap-2">
@@ -580,6 +630,59 @@ export function AdminPage() {
                       Close access
                     </LoadingButton>
                   </div>
+                  <div className="d-flex flex-wrap align-items-end gap-2 w-100 border-top pt-3">
+                    <div className="flex-grow-1" style={{ minWidth: '16rem' }}>
+                      <label className="form-label mb-1" htmlFor="drawScheduledAt">
+                        Secret Santa draw time
+                      </label>
+                      <input
+                        id="drawScheduledAt"
+                        className="form-control"
+                        type="datetime-local"
+                        value={drawScheduledAt}
+                        onChange={(event) => setDrawScheduledAt(event.target.value)}
+                        disabled={
+                          settings?.draw_status === 'completed' ||
+                          settings?.draw_is_in_progress ||
+                          Boolean(pendingAction)
+                        }
+                      />
+                      <div className="form-text">
+                        Uses your device’s local time. Reaching zero does not start the draw automatically.
+                      </div>
+                    </div>
+                    <LoadingButton
+                      className="btn btn-outline-primary"
+                      type="button"
+                      busy={pendingAction === 'draw-schedule'}
+                      busyLabel="Scheduling..."
+                      disabled={
+                        !settings ||
+                        settings?.draw_status === 'completed' ||
+                        settings?.draw_is_in_progress ||
+                        (Boolean(pendingAction) && pendingAction !== 'draw-schedule')
+                      }
+                      onClick={() => void saveDrawSchedule()}
+                    >
+                      Schedule draw
+                    </LoadingButton>
+                    <LoadingButton
+                      className="btn btn-outline-danger"
+                      type="button"
+                      busy={pendingAction === 'draw-schedule'}
+                      busyLabel="Clearing..."
+                      disabled={
+                        !settings ||
+                        !settings?.draw_scheduled_at ||
+                        settings?.draw_status === 'completed' ||
+                        settings?.draw_is_in_progress ||
+                        (Boolean(pendingAction) && pendingAction !== 'draw-schedule')
+                      }
+                      onClick={() => void clearDrawSchedule()}
+                    >
+                      Clear countdown
+                    </LoadingButton>
+                  </div>
                   <div className="input-group" style={{ maxWidth: '16rem' }}>
                     <input className="form-control" type="number" min="1" step="0.01" placeholder="Budget" value={budget} onChange={(event) => setBudget(event.target.value)} disabled={Boolean(pendingAction)} />
                     <LoadingButton
@@ -598,7 +701,12 @@ export function AdminPage() {
                     type="button"
                     busy={pendingAction === 'draw'}
                     busyLabel="Drawing names..."
-                    disabled={settings?.draw_status === 'completed' || Boolean(pendingAction)}
+                    disabled={
+                      settings?.draw_status === 'completed' ||
+                      settings?.draw_is_in_progress ||
+                      !drawCanStart ||
+                      Boolean(pendingAction)
+                    }
                     onClick={draw}
                   >
                     Start draw
@@ -611,6 +719,7 @@ export function AdminPage() {
                     disabled={
                       settings?.registration_status !== 'closed' ||
                       participantAccessIsOpen ||
+                      settings?.draw_is_in_progress ||
                       (Boolean(pendingAction) && pendingAction !== 'reset')
                     }
                     onClick={resetGame}
@@ -644,6 +753,7 @@ export function AdminPage() {
                 disabled={
                   settings?.registration_status !== 'closed' ||
                   participantAccessIsOpen ||
+                  settings?.draw_is_in_progress ||
                   Boolean(pendingAction)
                 }
                 onClick={deleteAllParticipants}

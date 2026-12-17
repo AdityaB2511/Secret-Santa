@@ -282,6 +282,33 @@ textarea.form-control {
   text-transform: uppercase;
 }
 
+.draw-countdown-panel {
+  background:
+    radial-gradient(circle at 100% 0%, rgba(230, 201, 120, 0.2), transparent 14rem),
+    #fffdf6;
+}
+
+.draw-countdown {
+  max-width: 34rem;
+}
+
+.draw-live-panel {
+  overflow: hidden;
+  color: #fffdf6;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(240, 217, 143, 0.18), transparent 16rem),
+    linear-gradient(145deg, #173f2a, #286742);
+  box-shadow: 0 14px 34px rgba(23, 63, 42, 0.16);
+}
+
+.draw-live-panel .eyebrow {
+  color: #f0d98f;
+}
+
+.draw-live-panel .shuffle-cards {
+  max-width: calc(100vw - 3rem);
+}
+
 .opening-unscheduled {
   color: #235c3b;
   background: #f3f5ec;

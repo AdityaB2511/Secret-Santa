@@ -22,7 +22,7 @@ Deno.serve(withCors(async (req) => {
         .order('spin_number'),
       adminClient
         .from('game_completions')
-        .select('required_food,required_food_type,additional_item,dessert_item,side_or_beverage,guess_correct,completed_at')
+        .select('required_food,required_food_type,additional_item,dessert_item,side_or_beverage,dessert_penalty,side_or_beverage_penalty,guess_correct,completed_at')
         .eq('santa_id', userId)
         .maybeSingle(),
     ])

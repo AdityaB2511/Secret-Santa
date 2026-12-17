@@ -90,7 +90,7 @@ Deno.serve(withCors(async (req) => {
     if (action === 'createTestUsers') {
       const { data: settings, error: settingsError } = await adminClient
         .from('game_settings')
-        .select('draw_status')
+        .select('draw_status,draw_is_in_progress')
         .eq('id', 1)
         .maybeSingle()
       if (settingsError || !settings) {
@@ -99,6 +99,9 @@ Deno.serve(withCors(async (req) => {
       }
       if (settings.draw_status === 'completed') {
         return json({ error: 'Reset the game before adding test participants' }, 409)
+      }
+      if (settings.draw_is_in_progress) {
+        return json({ error: 'Wait for the draw to finish before adding test participants' }, 409)
       }
 
       const { data: profiles, error: profilesError } = await adminClient

@@ -15,12 +15,20 @@ export function createAdminClient() {
   )
 }
 
-export async function requireAdmin(req: Request) {
-  const authHeader = req.headers.get('Authorization')
-  if (!authHeader) throw new Response('Missing authorization', { status: 401 })
+function getBearerToken(req: Request) {
+  const authorization = req.headers.get('Authorization')
+  const match = authorization?.match(/^Bearer\s+(\S+)$/i)
+  if (!authorization || !match) {
+    throw new Response('Missing or invalid authorization', { status: 401 })
+  }
+  return { authorization, accessToken: match[1] }
+}
 
-  const client = createSupabaseClient(authHeader)
-  const { data, error } = await client.auth.getUser()
+export async function requireAdmin(req: Request) {
+  const { authorization, accessToken } = getBearerToken(req)
+
+  const client = createSupabaseClient(authorization)
+  const { data, error } = await client.auth.getUser(accessToken)
   if (error || !data.user) throw new Response('Unauthorized', { status: 401 })
 
   const { data: profile, error: profileError } = await client
@@ -37,11 +45,10 @@ export async function requireAdmin(req: Request) {
 }
 
 export async function requireUser(req: Request) {
-  const authHeader = req.headers.get('Authorization')
-  if (!authHeader) throw new Response('Missing authorization', { status: 401 })
+  const { authorization, accessToken } = getBearerToken(req)
 
-  const client = createSupabaseClient(authHeader)
-  const { data, error } = await client.auth.getUser()
+  const client = createSupabaseClient(authorization)
+  const { data, error } = await client.auth.getUser(accessToken)
   if (error || !data.user) throw new Response('Unauthorized', { status: 401 })
 
   const adminClient = createAdminClient()

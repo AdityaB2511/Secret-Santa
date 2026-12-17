@@ -24,9 +24,8 @@ Deno.serve(withCors(async (req) => {
       p_action: body.action,
       p_guess_recipient_id:
         typeof body.guessRecipientId === 'string' ? body.guessRecipientId : null,
-      p_dessert: typeof body.dessert === 'string' ? body.dessert : null,
-      p_side_or_beverage:
-        typeof body.sideOrBeverage === 'string' ? body.sideOrBeverage : null,
+      p_dessert: null,
+      p_side_or_beverage: null,
     })
 
     if (error) return json({ error: error.message }, 409)

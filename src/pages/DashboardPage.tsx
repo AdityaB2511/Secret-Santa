@@ -7,30 +7,83 @@ export function DashboardPage() {
   const { user, role, profileComplete } = useAuth()
   const [preferencesSubmitted, setPreferencesSubmitted] = useState(false)
   const [drawComplete, setDrawComplete] = useState(false)
+  const [drawScheduledAt, setDrawScheduledAt] = useState<string | null>(null)
+  const [drawInProgress, setDrawInProgress] = useState(false)
+  const [drawSettingsError, setDrawSettingsError] = useState('')
+  const [now, setNow] = useState(() => Date.now())
 
   useEffect(() => {
     if (!supabase || !user) return
-    Promise.all([
-      supabase
+    const client = supabase
+    const userId = user.id
+    client
         .from('food_preferences')
         .select('submitted_at,everyday_love,bucket_list,childhood_flashback,guilty_pleasure,sweet_surrender,never_ever')
-        .eq('user_id', user.id)
-        .maybeSingle(),
-      supabase.from('game_settings').select('draw_status,game_status').eq('id', 1).single(),
-    ]).then(([preferences, settings]) => {
-      const answers = preferences.data
-      setPreferencesSubmitted(Boolean(
-        answers?.submitted_at &&
-          answers.everyday_love?.trim() &&
-          answers.bucket_list?.trim() &&
-          answers.childhood_flashback?.trim() &&
-          answers.guilty_pleasure?.trim() &&
-          answers.sweet_surrender?.trim() &&
-          answers.never_ever?.trim(),
-      ))
-      setDrawComplete(settings.data?.draw_status === 'completed')
-    })
+        .eq('user_id', userId)
+        .maybeSingle()
+        .then(({ data, error }) => {
+          if (error) {
+            console.error('Could not load food preference status', error)
+            return
+          }
+          setPreferencesSubmitted(Boolean(
+            data?.submitted_at &&
+              data.everyday_love?.trim() &&
+              data.bucket_list?.trim() &&
+              data.childhood_flashback?.trim() &&
+              data.guilty_pleasure?.trim() &&
+              data.sweet_surrender?.trim() &&
+              data.never_ever?.trim(),
+          ))
+        })
   }, [user])
+
+  useEffect(() => {
+    if (!supabase || !user) return
+    let active = true
+    const client = supabase
+
+    async function loadDrawSettings() {
+      const { data, error } = await client
+        .from('game_settings')
+        .select('draw_status,draw_scheduled_at,draw_is_in_progress')
+        .eq('id', 1)
+        .single()
+      if (!active) return
+      if (error) {
+        console.error('Could not load draw settings', error)
+        setDrawSettingsError('Draw status is temporarily unavailable.')
+        return
+      }
+      setDrawSettingsError('')
+      setDrawComplete(data.draw_status === 'completed')
+      setDrawScheduledAt(data.draw_scheduled_at)
+      setDrawInProgress(data.draw_is_in_progress)
+    }
+
+    void loadDrawSettings()
+    const poll = window.setInterval(() => void loadDrawSettings(), 2000)
+    return () => {
+      active = false
+      window.clearInterval(poll)
+    }
+  }, [user])
+
+  useEffect(() => {
+    const interval = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(interval)
+  }, [])
+
+  const scheduledTime = drawScheduledAt ? new Date(drawScheduledAt).getTime() : null
+  const secondsRemaining = scheduledTime === null || Number.isNaN(scheduledTime)
+    ? null
+    : Math.max(0, Math.floor((scheduledTime - now) / 1000))
+  const countdownUnits = secondsRemaining === null ? [] : [
+    { label: 'Days', value: Math.floor(secondsRemaining / 86_400) },
+    { label: 'Hours', value: Math.floor((secondsRemaining % 86_400) / 3_600) },
+    { label: 'Minutes', value: Math.floor((secondsRemaining % 3_600) / 60) },
+    { label: 'Seconds', value: secondsRemaining % 60 },
+  ]
 
   return (
     <section className="dashboard-page">
@@ -51,6 +104,49 @@ export function DashboardPage() {
             </div>
           </div>
         </div>
+
+        {drawSettingsError && (
+          <div className="alert alert-warning" role="status">{drawSettingsError}</div>
+        )}
+        {!drawComplete && drawInProgress && (
+          <div className="draw-live-panel rounded-4 p-4 p-md-5 mb-4 text-center" role="status" aria-live="polite">
+            <span className="eyebrow">The draw is underway</span>
+            <h2 className="h3 mt-2">Shuffling everyone’s names...</h2>
+            <div className="shuffle-cards mx-auto my-4" aria-hidden="true">
+              <div className="shuffle-card shuffle-card-back"><i className="bi bi-gift-fill" /></div>
+              <div className="shuffle-card shuffle-card-middle"><i className="bi bi-stars" /></div>
+              <div className="shuffle-card shuffle-card-front"><i className="bi bi-snow" /></div>
+            </div>
+            <p className="mb-0">Hang tight — your Secret Santa assignment is being prepared.</p>
+          </div>
+        )}
+        {!drawComplete && !drawInProgress && (
+          <div className="card draw-countdown-panel border-0 shadow-sm rounded-4 mb-4">
+            <div className="card-body p-4 p-md-5 text-center">
+              <span className="eyebrow">The big reveal is getting closer</span>
+              <h2 className="h3 mt-2 mb-3">Secret Santa draw</h2>
+              {secondsRemaining === null ? (
+                <p className="text-secondary mb-0">The admin hasn’t scheduled the draw yet. Check back soon!</p>
+              ) : (
+                <>
+                  <div className="opening-countdown draw-countdown mx-auto mb-3">
+                    {countdownUnits.map(({ label, value }) => (
+                      <div className="opening-time-unit" key={label}>
+                        <strong>{String(value).padStart(2, '0')}</strong>
+                        <span>{label}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="text-secondary mb-0">
+                    {secondsRemaining === 0
+                      ? 'The countdown is over! The admin will start the draw shortly.'
+                      : `Scheduled for ${new Date(drawScheduledAt!).toLocaleString()}. The admin will start the draw when the countdown ends.`}
+                  </p>
+                </>
+              )}
+            </div>
+          </div>
+        )}
 
         <div className="row g-3 g-md-4">
           {[

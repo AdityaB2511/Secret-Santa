@@ -18,6 +18,8 @@ type GameCompletion = {
   additional_item: string | null
   dessert_item: string | null
   side_or_beverage: string | null
+  dessert_penalty: boolean
+  side_or_beverage_penalty: boolean
   guess_correct: boolean | null
   completed_at: string
 }
@@ -61,8 +63,6 @@ export function RecipientPage() {
   const [animatingChoice, setAnimatingChoice] = useState<number | null>(null)
   const [revealingRecipient, setRevealingRecipient] = useState(false)
   const [guessRecipientId, setGuessRecipientId] = useState('')
-  const [dessert, setDessert] = useState('')
-  const [sideOrBeverage, setSideOrBeverage] = useState('')
 
   async function load() {
     if (!supabase) return
@@ -91,26 +91,9 @@ export function RecipientPage() {
     action: string,
     params: {
       guessRecipientId?: string
-      dessert?: string
-      sideOrBeverage?: string
     } = {},
   ) {
     if (!supabase || busyAction) return
-
-    if (action === 'accept_second' && firstSpin?.guess_correct === false && !params.dessert?.trim()) {
-      setError('Enter the dessert owed for the incorrect guess.')
-      return
-    }
-    if (action === 'complete_third') {
-      if (!params.dessert?.trim()) {
-        setError('Enter the dessert you will order.')
-        return
-      }
-      if (!params.sideOrBeverage?.trim()) {
-        setError('Enter the beverage or side dish you will order.')
-        return
-      }
-    }
 
     setBusyAction(action)
     setError('')
@@ -126,8 +109,6 @@ export function RecipientPage() {
         body: {
           action,
           guessRecipientId: params.guessRecipientId,
-          dessert: params.dessert,
-          sideOrBeverage: params.sideOrBeverage,
         },
       })
 
@@ -234,12 +215,21 @@ export function RecipientPage() {
           <div className="col-12 col-lg-5">
             <div className="card reveal-summary-card border-0 shadow-sm rounded-4 h-100">
               <div className="card-body p-4 p-md-5">
-                <span className="eyebrow">Your locked-in order</span>
+                <span className="eyebrow">Your choice and any penalties</span>
                 <h2 className="h4 mb-3">Food choice</h2>
                 <div className="locked-food-item mb-4">
                   <span>{foodLabels[data.completion.required_food_type]}</span>
                   <strong>{data.completion.required_food}</strong>
                 </div>
+                {(data.completion.dessert_penalty || data.completion.side_or_beverage_penalty) && (
+                  <div className="alert alert-warning text-start" role="status">
+                    <strong>Items to add as penalties:</strong>
+                    <ul className="mb-0 mt-2">
+                      {data.completion.dessert_penalty && <li>One dessert</li>}
+                      {data.completion.side_or_beverage_penalty && <li>One beverage or side dish</li>}
+                    </ul>
+                  </div>
+                )}
                 {dessertItem && (
                   <div className="locked-penalty-item">
                     <i className="bi bi-cake2-fill" aria-hidden="true" />
@@ -446,25 +436,7 @@ export function RecipientPage() {
                     <div className={`alert ${firstSpin?.guess_correct ? 'alert-success' : 'alert-warning'} mx-auto mt-3`} style={{ maxWidth: '34rem' }} role="status">
                       {firstSpin?.guess_correct
                         ? 'A perfect guess! You’ve avoided the dessert penalty.'
-                        : 'Not quite! A dessert is now part of your surprise.'}
-                    </div>
-                  )}
-                  {dessertOwedFromGuess && (
-                    <div className="mx-auto mt-4" style={{ maxWidth: '30rem' }}>
-                      <label className="form-label fw-semibold" htmlFor="secondChoiceDessert">
-                        Your dessert penalty
-                      </label>
-                      <input
-                        id="secondChoiceDessert"
-                        className="form-control mb-3"
-                        maxLength={160}
-                        value={dessert}
-                        onChange={(event) => {
-                          setDessert(event.target.value)
-                          setError('')
-                        }}
-                        placeholder="What dessert will you order?"
-                      />
+                        : 'Not quite! You’ll need to add a dessert as a penalty after your choices are locked.'}
                     </div>
                   )}
                   <div className="d-flex flex-wrap justify-content-center gap-2 mt-3">
@@ -474,9 +446,7 @@ export function RecipientPage() {
                       busy={busyAction === 'accept_second'}
                       busyLabel="Locking your choice..."
                       disabled={Boolean(busyAction)}
-                      onClick={() => void runAction('accept_second', {
-                        dessert: dessertOwedFromGuess ? dessert : undefined,
-                      })}
+                      onClick={() => void runAction('accept_second')}
                     >
                       <i className="bi bi-check-circle me-2" aria-hidden="true" />
                       Accept and lock
@@ -497,67 +467,34 @@ export function RecipientPage() {
               )}
 
               {currentChoice.spin_number === 3 && currentChoice.decision === 'compulsory' && (
-                <form
+                <div
                   className="penalty-entry mx-auto mt-4 text-start"
                   style={{ maxWidth: '34rem' }}
-                  onSubmit={(event) => {
-                    event.preventDefault()
-                    void runAction('complete_third', { dessert, sideOrBeverage })
-                  }}
                 >
                   <p className="alert alert-warning">
-                    Choice 3 is compulsory. One dessert is owed, plus a beverage or side dish.
+                    Choice 3 is compulsory. After you lock it, we’ll remind you to add one dessert and one beverage or side dish as penalties.
                     {dessertOwedFromGuess && ' Your dessert penalty carries forward; it does not stack.'}
                   </p>
                   {data.dessertRecommendation && (
                     <div className="alert alert-info" role="note">
-                      <strong>Dessert idea from Sweet Surrender:</strong>{' '}
+                      <strong>Optional dessert idea from Sweet Surrender:</strong>{' '}
                       {data.dessertRecommendation}
                     </div>
                   )}
-                  <label className="form-label fw-semibold" htmlFor="finalDessert">
-                    Dessert you will order
-                  </label>
-                  <input
-                    id="finalDessert"
-                    className="form-control mb-3"
-                    maxLength={160}
-                    required
-                    value={dessert}
-                    onChange={(event) => {
-                      setDessert(event.target.value)
-                      setError('')
-                    }}
-                    placeholder="Enter a dessert"
-                  />
-                  <label className="form-label fw-semibold" htmlFor="finalSideOrBeverage">
-                    Beverage or side dish you will order
-                  </label>
-                  <input
-                    id="finalSideOrBeverage"
-                    className="form-control mb-3"
-                    maxLength={160}
-                    required
-                    value={sideOrBeverage}
-                    onChange={(event) => {
-                      setSideOrBeverage(event.target.value)
-                      setError('')
-                    }}
-                    placeholder="Enter a beverage or side dish"
-                  />
                   <div className="text-center">
                     <LoadingButton
                       className="btn btn-success btn-lg"
-                      type="submit"
+                      type="button"
                       busy={busyAction === 'complete_third'}
                       busyLabel="Locking your Secret Santa plan..."
                       disabled={Boolean(busyAction)}
+                      onClick={() => void runAction('complete_third')}
                     >
                       <i className="bi bi-lock-fill me-2" aria-hidden="true" />
                       Lock choice 3 and reveal recipient
                     </LoadingButton>
                   </div>
-                </form>
+                </div>
               )}
             </div>
           ) : isGuessing ? (
