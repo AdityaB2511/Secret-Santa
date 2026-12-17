@@ -28,7 +28,7 @@ create or replace function public.perform_secret_santa_draw()
 returns integer
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = public, extensions, pg_temp
 as $$
 declare
   participant_ids uuid[];

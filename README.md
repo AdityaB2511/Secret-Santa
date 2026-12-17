@@ -61,6 +61,8 @@ Participant sign-in remains available while the app is closed. Admins schedule t
 
 The manual SQL script at `supabase/scripts/clear_non_admin_data.sql` deletes non-admin Auth accounts and shared game history while preserving admin accounts and their profile data. Close registration in the admin dashboard and apply the scheduled-access migration before running it in the Supabase SQL Editor. It resets the draw, game, budget, and draw timestamp, reopens registration for the new game, and leaves participant app access closed until scheduled.
 
+For testing only, `supabase/scripts/fill_test_participant_data.sql` fills blank profile and six food-answer fields for all participant accounts, preserving existing values and excluding admins. It adds clearly labeled fake delivery addresses and food answers, and uses each participant's existing mobile number as their delivery contact. Do not run this on data intended for an actual gift exchange.
+
 After participant sign-in, participants with an incomplete profile are redirected to `/profile` until they provide their name and required delivery details (address, city, state, PIN code, and delivery contact number). Admin access is not blocked by this onboarding gate.
 
 Signed-in admins can reset participant passwords from the Participants table; the new generated password is shown once and must be shared privately. An admin can reset their own password while signed in. If the sole admin is locked out, reset that account through the Supabase Auth Admin API.
