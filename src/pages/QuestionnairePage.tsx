@@ -119,7 +119,33 @@ export function QuestionnairePage() {
           <div className="card border-0 shadow-sm rounded-4">
             <div className="card-body p-4 p-md-5">
               <span className="eyebrow text-success">Food personality</span>
-              <h1 className="h3 mb-4">Six flavors of you</h1>
+              <h1 className="h3 mb-3">Six flavors of you</h1>
+              <div className="questionnaire-info mb-4" role="note">
+                <div className="d-flex gap-3">
+                  <i className="bi bi-shuffle questionnaire-info-icon" aria-hidden="true" />
+                  <div>
+                    <h2 className="h6 mb-1">How the draw works</h2>
+                    <p className="mb-0">
+                      After everyone submits and the draw is complete, shuffle a card to reveal
+                      your first food choice. The recipient stays secret.
+                    </p>
+                  </div>
+                </div>
+                <ol className="questionnaire-flow mb-0 mt-3 ps-3">
+                  <li>Accept Choice 1 to lock it, or reject it to make one guess at who your recipient is.</li>
+                  <li>A correct guess avoids the dessert penalty. An incorrect guess earns it. You will then reveal Choice 2.</li>
+                  <li>Accept Choice 2 to lock it, or reject it to reveal compulsory Choice 3.</li>
+                  <li>Lock Choice 3 to reveal your recipient and finish the process.</li>
+                </ol>
+                <p className="small text-secondary mb-0 mt-2">
+                  Your answers will be locked after the draw.
+                </p>
+                <p className="questionnaire-secret-tip mb-0 mt-3">
+                  <i className="bi bi-incognito me-2" aria-hidden="true" />
+                  Mum&apos;s the word: don&apos;t discuss your answers with anyone. Keeping the
+                  mystery alive could save you the biggest slice of dessert!
+                </p>
+              </div>
               {locked && (
                 <div className="alert alert-warning">Answers are locked after the draw.</div>
               )}
