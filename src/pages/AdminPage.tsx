@@ -5,6 +5,7 @@ import { useAuth } from '../lib/AuthContext'
 
 type ParticipantDetails = {
   is_active: boolean
+  group_name: string | null
   delivery_address: string
   delivery_address_link: string | null
   city: string
@@ -89,6 +90,7 @@ function toLocalDateTime(value: string | null | undefined) {
 export function AdminPage() {
   const { user } = useAuth()
   const [participants, setParticipants] = useState<Participant[]>([])
+  const [groupDrafts, setGroupDrafts] = useState<Record<string, string>>({})
   const [settings, setSettings] = useState<any>(null)
   const [assignments, setAssignments] = useState<any[]>([])
   const [fullName, setFullName] = useState('')
@@ -119,11 +121,17 @@ export function AdminPage() {
   async function load() {
     if (!supabase) return
     const [participantResult, settingsResult, assignmentResult] = await Promise.all([
-      supabase.from('profiles').select('id,full_name,mobile_number,role,participant_details(is_active,delivery_address,delivery_address_link,city,state,postal_code,delivery_contact_number,dietary_restrictions,allergies),food_preferences(submitted_at,everyday_love,bucket_list,childhood_flashback,guilty_pleasure,sweet_surrender,never_ever)').order('full_name'),
+      supabase.from('profiles').select('id,full_name,mobile_number,role,participant_details(is_active,group_name,delivery_address,delivery_address_link,city,state,postal_code,delivery_contact_number,dietary_restrictions,allergies),food_preferences(submitted_at,everyday_love,bucket_list,childhood_flashback,guilty_pleasure,sweet_surrender,never_ever)').order('full_name'),
       supabase.from('game_settings').select('*').eq('id', 1).single(),
       supabase.from('assignments').select('santa_id,recipient_id'),
     ])
     setParticipants((participantResult.data ?? []) as Participant[])
+    setGroupDrafts(Object.fromEntries(
+      ((participantResult.data ?? []) as Participant[]).map((participant) => [
+        participant.id,
+        getDetails(participant)?.group_name ?? '',
+      ]),
+    ))
     setSettings(settingsResult.data)
     setParticipantAccessOpensAt(toLocalDateTime(settingsResult.data?.participant_access_opens_at))
     setDrawScheduledAt(toLocalDateTime(settingsResult.data?.draw_scheduled_at))
@@ -293,6 +301,36 @@ export function AdminPage() {
     })
   }
 
+  async function saveParticipantGroup(participant: Participant) {
+    if (!supabase) return
+    const client = supabase
+    const groupName = groupDrafts[participant.id]?.trim() ?? ''
+    if (groupName.length > 80) {
+      setError('Group names must be 80 characters or fewer.')
+      return
+    }
+
+    setError('')
+    setMessage('')
+    await runAdminAction(`group:${participant.id}`, async () => {
+      const { error: invokeError } = await client.functions.invoke('admin-participants', {
+        body: {
+          action: 'update',
+          participantId: participant.id,
+          groupName: groupName || null,
+        },
+      })
+      if (invokeError) {
+        setError(invokeError.message)
+        return
+      }
+      setMessage(groupName
+        ? `Saved ${participant.full_name} to the ${groupName} group.`
+        : `Cleared ${participant.full_name}'s group.`)
+      await load()
+    })
+  }
+
   async function resetParticipantPassword(participant: Participant) {
     if (!supabase) return
     if (!window.confirm(`Generate a new password for ${participant.full_name}?`)) return
@@ -452,6 +490,12 @@ export function AdminPage() {
   const activeParticipants = participants.filter(
     (participant) => getDetails(participant)?.is_active,
   )
+  const groupNames = [...new Set(
+    participants
+      .filter((participant) => getDetails(participant))
+      .map((participant) => getDetails(participant)?.group_name?.trim())
+      .filter((groupName): groupName is string => Boolean(groupName)),
+  )]
   const foodPersonalityCompleteCount = activeParticipants.filter(
     hasCompletedFoodPersonality,
   ).length
@@ -766,14 +810,55 @@ export function AdminPage() {
           <div className="card border-0 shadow-sm rounded-4">
             <div className="card-body p-4">
               <h2 className="h5 mb-3">Participants</h2>
+              <p className="small text-secondary">
+                Enter a shared label such as Family, Work, or Team A (up to 80 characters). Matching ignores capitalization; leave it blank for no group. Same-group recipients are avoided whenever possible.
+              </p>
               <div className="table-responsive">
                 <table className="table align-middle">
-                  <thead><tr><th>Name</th><th>Mobile</th><th>Profile status</th><th>Food status</th><th>Active</th><th>Password</th></tr></thead>
+                  <thead><tr><th>Name</th><th>Mobile</th><th>Group</th><th>Profile status</th><th>Food status</th><th>Active</th><th>Password</th></tr></thead>
                   <tbody>
                     {participants.map((participant) => (
                       <tr key={participant.id}>
                         <td>{participant.full_name}</td>
                         <td>{participant.mobile_number}</td>
+                        <td>
+                          <div className="d-flex gap-2" style={{ minWidth: '14rem' }}>
+                            <input
+                              className="form-control form-control-sm"
+                              type="text"
+                              maxLength={80}
+                              list="participant-group-names"
+                              aria-label={`Group for ${participant.full_name}`}
+                              placeholder="e.g. Family"
+                              value={groupDrafts[participant.id] ?? ''}
+                              disabled={
+                                !getDetails(participant) ||
+                                settings?.draw_status === 'completed' ||
+                                settings?.draw_is_in_progress ||
+                                Boolean(pendingAction)
+                              }
+                              onChange={(event) => setGroupDrafts((drafts) => ({
+                                ...drafts,
+                                [participant.id]: event.target.value,
+                              }))}
+                            />
+                            <LoadingButton
+                              className="btn btn-sm btn-outline-primary"
+                              type="button"
+                              busy={pendingAction === `group:${participant.id}`}
+                              busyLabel="Saving..."
+                              disabled={
+                                !getDetails(participant) ||
+                                settings?.draw_status === 'completed' ||
+                                settings?.draw_is_in_progress ||
+                                (Boolean(pendingAction) && pendingAction !== `group:${participant.id}`)
+                              }
+                              onClick={() => void saveParticipantGroup(participant)}
+                            >
+                              Save
+                            </LoadingButton>
+                          </div>
+                        </td>
                         <td>
                           {hasCompleteProfile(participant) ? 'Complete' : 'Incomplete'}
                         </td>
@@ -810,6 +895,9 @@ export function AdminPage() {
                     ))}
                   </tbody>
                 </table>
+                <datalist id="participant-group-names">
+                  {groupNames.map((groupName) => <option key={groupName} value={groupName} />)}
+                </datalist>
               </div>
             </div>
           </div>

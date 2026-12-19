@@ -250,6 +250,38 @@ Deno.serve(withCors(async (req) => {
       if (typeof body.participantId !== 'string') {
         return json({ error: 'Participant ID is required' }, 400)
       }
+      if (body.groupName !== undefined) {
+        if (body.groupName !== null && typeof body.groupName !== 'string') {
+          return json({ error: 'Group name must be text or null' }, 400)
+        }
+        if (typeof body.groupName === 'string' && body.groupName.trim().length > 80) {
+          return json({ error: 'Group names must be 80 characters or fewer' }, 400)
+        }
+        const { data: participantDetails, error: detailsLookupError } = await adminClient
+          .from('participant_details')
+          .select('user_id')
+          .eq('user_id', body.participantId)
+          .maybeSingle()
+        if (detailsLookupError) {
+          console.error('Could not verify participant details before changing a group', detailsLookupError)
+          return json({ error: 'Could not verify participant details' }, 500)
+        }
+        if (!participantDetails) {
+          return json({ error: 'This account has no participant details and cannot be assigned to a group' }, 404)
+        }
+        const { data: settings, error: settingsError } = await adminClient
+          .from('game_settings')
+          .select('draw_status,draw_is_in_progress')
+          .eq('id', 1)
+          .maybeSingle()
+        if (settingsError || !settings) {
+          console.error('Could not verify draw status before changing a participant group', settingsError)
+          return json({ error: 'Could not verify the current game status' }, 500)
+        }
+        if (settings.draw_status === 'completed' || settings.draw_is_in_progress) {
+          return json({ error: 'Participant groups cannot be changed during or after the draw' }, 409)
+        }
+      }
       const updates: Record<string, unknown> = {}
       if (typeof body.fullName === 'string') updates.full_name = body.fullName.trim()
       if (body.mobileNumber !== undefined) {
@@ -274,6 +306,7 @@ Deno.serve(withCors(async (req) => {
         'dietaryRestrictions',
         'allergies',
         'isActive',
+        'groupName',
       ] as const
       const detailUpdates: Record<string, unknown> = {}
       for (const field of detailFields) {
@@ -281,6 +314,11 @@ Deno.serve(withCors(async (req) => {
           const key = field.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`)
           detailUpdates[key] = body[field]
         }
+      }
+      if (typeof body.groupName === 'string') {
+        detailUpdates.group_name = body.groupName.trim() || null
+      } else if (body.groupName === null) {
+        detailUpdates.group_name = null
       }
       if (Object.keys(detailUpdates).length) {
         const { error } = await adminClient

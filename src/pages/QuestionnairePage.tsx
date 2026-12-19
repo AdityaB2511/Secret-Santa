@@ -44,6 +44,7 @@ const questions = [
 
 export function QuestionnairePage() {
   const { user } = useAuth()
+  const userId = user?.id
   const [answers, setAnswers] = useState({
     everydayLove: '',
     bucketList: '',
@@ -58,9 +59,9 @@ export function QuestionnairePage() {
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
-    if (!supabase || !user) return
+    if (!supabase || !userId) return
     Promise.all([
-      supabase.from('food_preferences').select('*').eq('user_id', user.id).maybeSingle(),
+      supabase.from('food_preferences').select('*').eq('user_id', userId).maybeSingle(),
       supabase.from('game_settings').select('draw_status').eq('id', 1).single(),
     ]).then(([preferences, settings]) => {
       const data = preferences.data
@@ -74,13 +75,13 @@ export function QuestionnairePage() {
       })
       setLocked(settings.data?.draw_status === 'completed')
     })
-  }, [user])
+  }, [userId])
 
   async function submit(event: FormEvent) {
     event.preventDefault()
     setError('')
     setMessage('')
-    if (!supabase || !user) return
+    if (!supabase || !userId) return
     if (Object.values(answers).some((answer) => !answer.trim())) {
       setError('Answer all six questions.')
       return
@@ -90,7 +91,7 @@ export function QuestionnairePage() {
     try {
       const now = new Date().toISOString()
       const { error: saveError } = await supabase.from('food_preferences').upsert({
-        user_id: user.id,
+        user_id: userId,
         everyday_love: answers.everydayLove.trim(),
         bucket_list: answers.bucketList.trim(),
         childhood_flashback: answers.childhoodFlashback.trim(),

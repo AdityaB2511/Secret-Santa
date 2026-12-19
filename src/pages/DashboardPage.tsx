@@ -62,10 +62,8 @@ export function DashboardPage() {
     }
 
     void loadDrawSettings()
-    const poll = window.setInterval(() => void loadDrawSettings(), 2000)
     return () => {
       active = false
-      window.clearInterval(poll)
     }
   }, [user])
 

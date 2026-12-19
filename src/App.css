@@ -748,6 +748,43 @@ a.status-action:hover {
   font-weight: 700;
 }
 
+.questionnaire-info {
+  padding: 1rem 1.1rem;
+  border: 1px solid #dce7d9;
+  border-radius: 1rem;
+  background: #f2f6ef;
+}
+
+.questionnaire-info-icon {
+  flex: 0 0 auto;
+  width: 2.25rem;
+  height: 2.25rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #fff;
+  color: #235c3b;
+  box-shadow: 0 4px 12px rgba(35, 92, 59, 0.08);
+}
+
+.questionnaire-secret-tip {
+  color: #7d3f20;
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.questionnaire-flow {
+  color: #46574d;
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.questionnaire-flow li + li {
+  margin-top: 0.35rem;
+}
+
+
 .status-card:hover .status-icon {
   transform: rotate(-5deg) scale(1.06);
   transition: transform 180ms ease;

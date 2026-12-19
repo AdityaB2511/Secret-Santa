@@ -34,6 +34,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [accessScheduleError, setAccessScheduleError] = useState<string | null>(null)
   const [profileComplete, setProfileComplete] = useState(false)
   const [loading, setLoading] = useState(true)
+  const userId = session?.user.id
 
   useEffect(() => {
     if (!supabase) {
@@ -49,7 +50,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const refreshAccess = useCallback(async (options?: { background?: boolean }) => {
-    if (!supabase || !session?.user) {
+    if (!supabase || !userId) {
       setRole(null)
       setProfileName(null)
       setAccessAllowed(false)
@@ -66,7 +67,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         supabase
           .from('profiles')
           .select('role,full_name')
-          .eq('id', session.user.id)
+          .eq('id', userId)
           .single(),
         supabase
           .from('game_settings')
@@ -77,7 +78,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         supabase
           .from('participant_details')
           .select('delivery_address,delivery_address_link,city,state,postal_code,delivery_contact_number')
-          .eq('user_id', session.user.id)
+          .eq('user_id', userId)
           .maybeSingle(),
       ])
 
@@ -129,7 +130,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       if (!options?.background) setLoading(false)
     }
-  }, [session])
+  }, [userId])
 
   useEffect(() => {
     void refreshAccess()
