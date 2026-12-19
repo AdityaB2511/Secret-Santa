@@ -82,10 +82,6 @@ export function QuestionnairePage() {
     setError('')
     setMessage('')
     if (!supabase || !userId) return
-    if (Object.values(answers).some((answer) => !answer.trim())) {
-      setError('Answer all six questions.')
-      return
-    }
 
     setSaving(true)
     try {
@@ -127,19 +123,41 @@ export function QuestionnairePage() {
                   <div>
                     <h2 className="h6 mb-1">How the draw works</h2>
                     <p className="mb-0">
-                      After everyone submits and the draw is complete, shuffle a card to reveal
-                      your first food choice. The recipient stays secret.
+                      Follow these steps to choose a food wish and find out who you’re buying a gift for.
                     </p>
                   </div>
                 </div>
                 <ol className="questionnaire-flow mb-0 mt-3 ps-3">
-                  <li>Accept Choice 1 to lock it, or reject it to make one guess at who your recipient is.</li>
-                  <li>A correct guess avoids the dessert penalty. An incorrect guess earns it. You will then reveal Choice 2.</li>
-                  <li>Accept Choice 2 to lock it, or reject it to reveal compulsory Choice 3.</li>
-                  <li>Lock Choice 3 to reveal your recipient and finish the process.</li>
+                  <li>
+                    Answer all six food questions and save your answers. You can save now and finish
+                    later, but answer all six before the draw. You can change them until the draw is complete.
+                  </li>
+                  <li>
+                    After the organizer finishes the draw, open <strong>My Secret Santa</strong> and
+                    choose <strong>Reveal first food pick</strong>. Your recipient stays secret for now.
+                  </li>
+                  <li>
+                    Look at <strong>Food Choice 1</strong>. If you like it, choose{' '}
+                    <strong>Accept and lock</strong>. Your recipient will be revealed, and you’re done.
+                  </li>
+                  <li>
+                    If you don’t want Food Choice 1, choose <strong>Reject and guess</strong>.
+                    Pick one participant you think you’ll be giving your gift to. If you’re right,
+                    you avoid the dessert penalty for your guess. If you’re wrong, you get that
+                    penalty. Then Food Choice 2 appears.
+                  </li>
+                  <li>
+                    Look at Food Choice 2. Choose <strong>Accept and lock</strong> to finish and
+                    see your recipient. Or reject Food Choice 2 to reveal your last food choice.
+                  </li>
+                  <li>
+                    Food Choice 3 is the last choice, and you must keep it. Lock it to see your
+                    recipient. You’ll also need to add one dessert and one drink or side dish. You
+                    only need one dessert, even if you got a dessert penalty for a wrong guess.
+                  </li>
                 </ol>
                 <p className="small text-secondary mb-0 mt-2">
-                  Your answers will be locked after the draw.
+                  After the draw is complete, you can’t change your food answers.
                 </p>
                 <p className="questionnaire-secret-tip mb-0 mt-3">
                   <i className="bi bi-incognito me-2" aria-hidden="true" />
@@ -167,7 +185,6 @@ export function QuestionnairePage() {
                       value={answers[field]}
                       disabled={locked}
                       onChange={(event) => setAnswers((current) => ({ ...current, [field]: event.target.value }))}
-                      required
                     />
                   </div>
                 ))}
