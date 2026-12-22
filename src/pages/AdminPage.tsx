@@ -26,6 +26,15 @@ type FoodPreferences = {
   never_ever: string
 }
 
+const foodAnswerFields = [
+  'everyday_love',
+  'bucket_list',
+  'childhood_flashback',
+  'guilty_pleasure',
+  'sweet_surrender',
+  'never_ever',
+] as const
+
 type RelatedRow<T> = T | T[] | null
 
 type Participant = {
@@ -65,17 +74,16 @@ function hasCompleteProfile(participant: Participant) {
   )
 }
 
+function getFoodAnswerCount(participant: Participant) {
+  const answers = firstRelatedRow(participant.food_preferences)
+  if (!answers) return 0
+
+  return foodAnswerFields.filter((field) => answers[field]?.trim()).length
+}
+
 function hasCompletedFoodPersonality(participant: Participant) {
   const answers = firstRelatedRow(participant.food_preferences)
-  return Boolean(
-    answers?.submitted_at &&
-      answers.everyday_love?.trim() &&
-      answers.bucket_list?.trim() &&
-      answers.childhood_flashback?.trim() &&
-      answers.guilty_pleasure?.trim() &&
-      answers.sweet_surrender?.trim() &&
-      answers.never_ever?.trim(),
-  )
+  return Boolean(answers?.submitted_at && getFoodAnswerCount(participant) === foodAnswerFields.length)
 }
 
 function toLocalDateTime(value: string | null | undefined) {
@@ -862,7 +870,11 @@ export function AdminPage() {
                         <td>
                           {hasCompleteProfile(participant) ? 'Complete' : 'Incomplete'}
                         </td>
-                        <td>{hasCompletedFoodPersonality(participant) ? 'Complete' : 'In progress'}</td>
+                        <td>
+                          {getFoodAnswerCount(participant)}/{foodAnswerFields.length}
+                          {' '}
+                          {hasCompletedFoodPersonality(participant) ? '(Complete)' : '(In progress)'}
+                        </td>
                         <td>
                           <LoadingButton
                             className="btn btn-sm btn-outline-secondary"
