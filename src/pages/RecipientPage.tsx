@@ -196,6 +196,9 @@ export function RecipientPage() {
 
   if (data.completion) {
     const recipient = data.recipient
+    const dessertPenalty = data.completion.guess_correct === null
+      ? data.completion.dessert_penalty
+      : data.completion.guess_correct === false
     const dessertItem = data.completion.dessert_item
     const sideItem = data.completion.side_or_beverage
     const legacyItem = !dessertItem && !sideItem ? data.completion.additional_item : null
@@ -221,11 +224,11 @@ export function RecipientPage() {
                   <span>{foodLabels[data.completion.required_food_type]}</span>
                   <strong>{data.completion.required_food}</strong>
                 </div>
-                {(data.completion.dessert_penalty || data.completion.side_or_beverage_penalty) && (
+                {(dessertPenalty || data.completion.side_or_beverage_penalty) && (
                   <div className="alert alert-warning text-start" role="status">
                     <strong>Items to add as penalties:</strong>
                     <ul className="mb-0 mt-2">
-                      {data.completion.dessert_penalty && <li>One dessert</li>}
+                      {dessertPenalty && <li>One dessert</li>}
                       {data.completion.side_or_beverage_penalty && <li>One beverage or side dish</li>}
                     </ul>
                   </div>
@@ -478,8 +481,10 @@ export function RecipientPage() {
                   style={{ maxWidth: '34rem' }}
                 >
                   <p className="alert alert-warning">
-                    Choice 3 is compulsory. After you lock it, we’ll remind you to add one dessert and one beverage or side dish as penalties.
-                    {dessertOwedFromGuess && ' Your dessert penalty carries forward; it does not stack.'}
+                    Choice 3 is compulsory. After you lock it, add one beverage or side dish.
+                    {dessertOwedFromGuess
+                      ? ' Your incorrect guess also requires one dessert; this counts as your one dessert penalty.'
+                      : ' Your correct guess means there is no dessert penalty.'}
                   </p>
                   {data.dessertRecommendation && (
                     <div className="alert alert-info" role="note">

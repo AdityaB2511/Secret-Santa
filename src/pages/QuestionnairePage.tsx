@@ -152,8 +152,8 @@ export function QuestionnairePage() {
                   </li>
                   <li>
                     Food Choice 3 is the last choice, and you must keep it. Lock it to see your
-                    recipient. You’ll also need to add one dessert and one drink or side dish. You
-                    only need one dessert, even if you got a dessert penalty for a wrong guess.
+                    recipient. You’ll need to add one drink or side dish. You only need to add a
+                    dessert if your guess was wrong, and that counts as your one dessert penalty.
                   </li>
                 </ol>
                 <p className="small text-secondary mb-0 mt-2">
