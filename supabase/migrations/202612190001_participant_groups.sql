@@ -52,20 +52,17 @@ begin
     left join public.food_preferences f on f.user_id = p.id
     where d.is_active = true
       and (
-        coalesce(p.full_name, '') = ''
-        or coalesce(d.delivery_address, '') = ''
-        or coalesce(d.city, '') = ''
-        or coalesce(d.state, '') = ''
-        or coalesce(d.postal_code, '') !~ '^[1-9][0-9]{5}$'
-        or coalesce(d.delivery_contact_number, '') = ''
+        not coalesce(public.profile_completion_status(p.id), false)
         or f.submitted_at is null
         or coalesce(f.everyday_love, '') = ''
         or coalesce(f.bucket_list, '') = ''
-        or coalesce(f.personality_food, '') = ''
+        or coalesce(f.childhood_flashback, '') = ''
+        or coalesce(f.guilty_pleasure, '') = ''
+        or coalesce(f.sweet_surrender, '') = ''
         or coalesce(f.never_ever, '') = ''
       )
   ) then
-    raise exception 'Every active participant must complete profile and food preferences';
+    raise exception 'Every active participant must complete profile and all six food answers';
   end if;
 
   -- A half-list rotation minimizes same-group pairs; ungrouped users get unique group keys.
@@ -131,21 +128,36 @@ begin
   end loop;
 
   insert into public.food_preference_snapshots (
-    user_id, everyday_love, bucket_list, personality_food, never_ever
+    user_id,
+    everyday_love,
+    bucket_list,
+    never_ever,
+    childhood_flashback,
+    guilty_pleasure,
+    sweet_surrender
   )
-  select user_id, everyday_love, bucket_list, personality_food, never_ever
+  select
+    user_id,
+    everyday_love,
+    bucket_list,
+    never_ever,
+    childhood_flashback,
+    guilty_pleasure,
+    sweet_surrender
   from public.food_preferences
   where user_id = any(participant_ids)
   on conflict (user_id) do update set
     everyday_love = excluded.everyday_love,
     bucket_list = excluded.bucket_list,
-    personality_food = excluded.personality_food,
     never_ever = excluded.never_ever,
+    childhood_flashback = excluded.childhood_flashback,
+    guilty_pleasure = excluded.guilty_pleasure,
+    sweet_surrender = excluded.sweet_surrender,
     snapped_at = now();
 
-  delete from public.assignments;
-  delete from public.spin_events;
-  delete from public.game_completions;
+  delete from public.assignments where id is not null;
+  delete from public.spin_events where id is not null;
+  delete from public.game_completions where santa_id is not null;
 
   for i in 1..participant_count loop
     insert into public.assignments(santa_id, recipient_id)
